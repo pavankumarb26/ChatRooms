@@ -41,17 +41,18 @@ const defaultOrigins = [
   "http://localhost:5173",
   "http://127.0.0.1:5173",
   "https://chat-rooms-seven-gold.vercel.app",
+  "https://chatspacy.vercel.app",
   "https://chatrooms-1-o2kq.onrender.com",
 ];
 const envOrigins = process.env.ALLOWED_ORIGINS
-  ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
+  ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim()).filter(Boolean)
   : [];
 const allowedOrigins = new Set([...defaultOrigins, ...envOrigins]);
 
 const corsOptions = {
   origin(origin, cb) {
     if (!origin || allowedOrigins.has(origin)) return cb(null, true);
-    return cb(new Error(`Not allowed by CORS: ${origin}`));
+    return cb(null, false);
   },
   credentials: true,
 };
