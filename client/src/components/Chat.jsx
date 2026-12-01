@@ -1,10 +1,64 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  FiSearch,
+  FiBookmark,
+  FiBookOpen,
+  FiZap,
+  FiFolder,
+  FiCopy,
+  FiShare2,
+  FiClock,
+  FiArrowLeft,
+  FiUsers,
+  FiSliders,
+} from "react-icons/fi";
 import socket, { parseRoomJoined } from "../socket";
 import { API_BASE } from "../apiBase.js";
 import ChatInput from "./ChatInput";
 import MessageList from "./MessageList";
-import Header from "./Header";
-import ChatFooterBar from "./ChatFooterBar";
+import Hide from "./Hide";
+import PdfPreviewModal from "./PdfPreviewModal";
+import ShareLinkModal from "./ShareLinkModal";
+import { ToastContainer } from "./Toast";
+import { useToast } from "../utils/useToast";
+
+const FILTERS = [
+  { id: "all", label: "All" },
+  { id: "code", label: "Code" },
+  { id: "files", label: "Files & PDFs" },
+];
+
+const AVAILABILITY_TEXT = {
+  "1d": "1 Day",
+  "10d": "10 Days",
+  "30d": "30 Days",
+  permanent: "Permanent",
+};
+
+function formatRemainingExpiry(availability, expiresAt, nowMs) {
+  if (expiresAt) {
+    const diffMs = new Date(expiresAt).getTime() - nowMs;
+    const label = AVAILABILITY_TEXT[availability] || "Timed";
+    if (diffMs <= 0) return `${label} · Expired`;
+
+    const totalMinutes = Math.floor(diffMs / 60_000);
+    const totalHours = Math.floor(diffMs / 3_600_000);
+    const totalDays = Math.floor(diffMs / 86_400_000);
+
+    if (totalDays >= 1) {
+      return `${label} · Expires in ${totalDays} ${totalDays === 1 ? "day" : "days"}`;
+    }
+    if (totalHours >= 1) {
+      return `${label} · Expires in ${totalHours} ${totalHours === 1 ? "hour" : "hours"}`;
+    }
+    const mins = Math.max(1, totalMinutes);
+    return `${label} · Expires in ${mins} ${mins === 1 ? "minute" : "minutes"}`;
+  }
+
+  if (availability === "permanent") return "Permanent · Never expires";
+  if (availability && AVAILABILITY_TEXT[availability]) return AVAILABILITY_TEXT[availability];
+  return "Active Room";
+}
 
 const playNotificationSound = () => {
   try {
@@ -12,55 +66,86 @@ const playNotificationSound = () => {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(880.0, ctx.currentTime); // A5
-    osc.frequency.setValueAtTime(1046.5, ctx.currentTime + 0.08); // C6
+    osc.frequency.setValueAtTime(880.0, ctx.currentTime);
+    osc.frequency.setValueAtTime(1046.5, ctx.currentTime + 0.08);
     gain.gain.setValueAtTime(0.04, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start();
     osc.stop(ctx.currentTime + 0.25);
-  } catch (e) {
-    console.log("Audio notify blocked or failed:", e);
+  } catch {
+    /* ignore */
   }
 };
 
-export default function Chat({ room, name, onLeave, initialMessages = [] }) {
+export default function Chat({
+  room,
+  name,
+  availability = null,
+  expiresAt = null,
+  onLeave,
+  initialMessages = [],
+}) {
   const [messages, setMessages] = useState(() =>
     initialMessages.map((m) => ({ ...m, isOwn: m.name === name }))
   );
+  const [roomMeta, setRoomMeta] = useState({ availability, expiresAt });
   const [feedback, setFeedback] = useState("");
   const [users, setUsers] = useState([]);
+  const [showUsers, setShowUsers] = useState(false);
+  const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [connection, setConnection] = useState(() =>
     socket.connected ? "connected" : "connecting"
   );
   const [banner, setBanner] = useState(null);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [previewFile, setPreviewFile] = useState(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const { toasts, showToast, dismiss } = useToast();
 
-  /** Re-join room whenever the socket connects (first load + reconnect after sleep / network). */
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (!room) return;
+    let cancelled = false;
+    fetch(`${API_BASE}/api/rooms/${encodeURIComponent(room)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.ok && data.room) {
+          setRoomMeta({
+            availability: data.room.availability,
+            expiresAt: data.room.expiresAt,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [room]);
+
   useEffect(() => {
     if (!room || !name) return;
-
     const rejoin = () => {
       socket.emit("join-room", { password: room, name });
     };
-
     if (socket.connected) rejoin();
     socket.on("connect", rejoin);
-
-    return () => {
-      socket.off("connect", rejoin);
-    };
+    return () => socket.off("connect", rejoin);
   }, [room, name]);
 
   useEffect(() => {
     if (!room) return;
-
     const handleUnload = () => {
       socket.emit("leave-room", { password: room });
     };
-
     window.addEventListener("beforeunload", handleUnload);
-
     return () => {
       window.removeEventListener("beforeunload", handleUnload);
       socket.emit("leave-room", { password: room });
@@ -98,10 +183,16 @@ export default function Chat({ room, name, onLeave, initialMessages = [] }) {
     if (!room || !name) return;
 
     const onRoomJoinedSync = (payload) => {
-      const { roomId, messages: list } = parseRoomJoined(payload);
-      if (String(roomId) !== String(room)) return;
+      const parsed = parseRoomJoined(payload);
+      if (String(parsed.roomId) !== String(room)) return;
+      if (parsed.availability !== null || parsed.expiresAt !== null) {
+        setRoomMeta({
+          availability: parsed.availability,
+          expiresAt: parsed.expiresAt,
+        });
+      }
       setMessages(
-        (list || []).map((m) => ({
+        (parsed.messages || []).map((m) => ({
           ...m,
           isOwn: m.name === name,
         }))
@@ -114,9 +205,17 @@ export default function Chat({ room, name, onLeave, initialMessages = [] }) {
         { ...data, isOwn: data.name === name },
       ]);
       setFeedback("");
-      if (data.name !== name) {
-        playNotificationSound();
-      }
+      if (data.name !== name) playNotificationSound();
+    };
+
+    const onMessageUpdated = ({ messageId, isPinned, pinnedBy, pinnedAt }) => {
+      setMessages((prev) =>
+        prev.map((m) =>
+          String(m._id) === String(messageId)
+            ? { ...m, isPinned, pinnedBy, pinnedAt }
+            : m
+        )
+      );
     };
 
     const onFeedback = ({ feedback: fb }) => setFeedback(fb);
@@ -128,8 +227,7 @@ export default function Chat({ room, name, onLeave, initialMessages = [] }) {
     };
 
     const onDeleteFailed = (msg) => {
-      setBanner(msg || "Could not delete message");
-      window.setTimeout(() => setBanner(null), 5000);
+      showToast(msg || "Could not delete message", "error");
     };
 
     const onActiveUsers = (usersList) => {
@@ -138,25 +236,24 @@ export default function Chat({ room, name, onLeave, initialMessages = [] }) {
 
     socket.on("room-joined", onRoomJoinedSync);
     socket.on("chat-message", onChatMessage);
+    socket.on("message-updated", onMessageUpdated);
     socket.on("feedback", onFeedback);
     socket.on("message-deleted", onDeleted);
     socket.on("delete-failed", onDeleteFailed);
     socket.on("active-users", onActiveUsers);
 
-    const refreshPresence = () => {
-      socket.emit("request-active-users", { password: room });
-    };
-    refreshPresence();
+    socket.emit("request-active-users", { password: room });
 
     return () => {
       socket.off("room-joined", onRoomJoinedSync);
       socket.off("chat-message", onChatMessage);
+      socket.off("message-updated", onMessageUpdated);
       socket.off("feedback", onFeedback);
       socket.off("message-deleted", onDeleted);
       socket.off("delete-failed", onDeleteFailed);
       socket.off("active-users", onActiveUsers);
     };
-  }, [name, room]);
+  }, [name, room, showToast]);
 
   useEffect(() => {
     if (!room || connection !== "connected") return;
@@ -170,7 +267,10 @@ export default function Chat({ room, name, onLeave, initialMessages = [] }) {
       window.setTimeout(() => setBanner(null), 4000);
       return;
     }
-    socket.emit("message", { password: room, message: msg });
+    socket.emit("message", {
+      password: room,
+      message: msg,
+    });
   };
 
   const deleteMessage = (messageId) => {
@@ -179,24 +279,131 @@ export default function Chat({ room, name, onLeave, initialMessages = [] }) {
     socket.emit("delete-message", { password: room, messageId });
   };
 
+  const togglePin = (messageId) => {
+    if (!messageId) return;
+    socket.emit("toggle-pin", { password: room, messageId });
+  };
+
   const sendFeedback = (fb) => {
     socket.emit("feedback", { password: room, feedback: fb });
   };
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col px-3 py-4 sm:px-4 lg:px-6">
-      <div className="mx-auto flex w-full max-w-3xl min-h-0 flex-1 flex-col lg:max-w-4xl">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white/70 shadow-2xl shadow-slate-200/20 backdrop-blur-xl ring-1 ring-slate-200/40">
-          <Header
-            room={room}
-            users={users}
-            onLeave={onLeave}
-            connection={connection}
-          />
+  const pinnedMessages = useMemo(
+    () => messages.filter((m) => m.isPinned),
+    [messages]
+  );
 
+  const filteredMessages = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return messages.filter((m) => {
+      if (filter === "code" && !String(m.message || "").includes("```")) return false;
+      if (filter === "files" && m.kind !== "file") return false;
+      if (!q) return true;
+      const textMatch = String(m.message || "").toLowerCase().includes(q);
+      const nameMatch = String(m.name || "").toLowerCase().includes(q);
+      const fileMatch = String(m.document?.fileName || "").toLowerCase().includes(q);
+      return textMatch || nameMatch || fileMatch;
+    });
+  }, [messages, search, filter]);
+
+  const expiryBadge = formatRemainingExpiry(
+    roomMeta.availability,
+    roomMeta.expiresAt,
+    nowMs
+  );
+  const onlineCount = Array.isArray(users) ? users.length : 0;
+
+  return (
+    <div className="flex h-full w-full flex-col overflow-hidden p-2 sm:p-3 lg:p-4">
+      {/* MOBILE COMPACT TOP BAR (< 1024px) */}
+      <div className="mb-2 shrink-0 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2 shadow-sm lg:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={onLeave}
+              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700"
+            >
+              <FiArrowLeft className="h-3.5 w-3.5" />
+              Leave
+            </button>
+            <span className="truncate text-xs font-bold text-slate-900">
+              Room: <span className="text-indigo-600">{room}</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-bold text-white"
+            >
+              <FiShare2 className="h-3 w-3" />
+              Share
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileControlsOpen((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700"
+              aria-label="Toggle room controls"
+            >
+              <FiSliders className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {mobileControlsOpen && (
+          <div className="mt-2.5 space-y-2 border-t border-slate-100 pt-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+              <span className="inline-flex items-center gap-1 font-semibold">
+                <FiClock className="h-3 w-3 text-indigo-500" />
+                {expiryBadge}
+              </span>
+              <span className="inline-flex items-center gap-1 font-bold">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {onlineCount} ONLINE
+              </span>
+            </div>
+            <div className="relative">
+              <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search messages, code, or files..."
+                className="w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 py-1.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1">
+                {FILTERS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFilter(f.id)}
+                    className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                      filter === f.id
+                        ? "bg-indigo-600 text-white"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              <Hide compact />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* DESKTOP TWO-COLUMN FULL-VIEWPORT WORKSPACE */}
+      <div className="mx-auto flex w-full max-w-7xl min-h-0 flex-1 flex-col lg:grid lg:grid-cols-12 lg:gap-4">
+        {/* LEFT COLUMN (~65% -> 8/12): ZERO HEADERS, 100% VERTICAL CHAT + COMPACT COMPOSER */}
+        <section className="lg:col-span-8 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xl shadow-slate-200/40">
           {banner && (
             <div
-              className="border-b border-amber-200 bg-amber-50/80 px-3 py-2 text-center text-xs text-amber-900 shadow-sm"
+              className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-center text-xs text-amber-900"
               role="status"
             >
               {banner}
@@ -204,43 +411,272 @@ export default function Chat({ room, name, onLeave, initialMessages = [] }) {
           )}
 
           {connection === "reconnecting" && (
-            <div className="border-b border-sky-200 bg-sky-50/80 px-3 py-2 text-center text-xs text-sky-900 shadow-sm animate-pulse">
+            <div className="shrink-0 border-b border-sky-200 bg-sky-50 px-3 py-1.5 text-center text-xs text-sky-900 animate-pulse">
               Connection lost — reconnecting…
             </div>
           )}
 
           {connection === "disconnected" && (
-            <div className="border-b border-rose-200 bg-rose-50/80 px-3 py-2 text-center text-xs text-rose-900 shadow-sm animate-pulse">
+            <div className="shrink-0 border-b border-rose-200 bg-rose-50 px-3 py-1.5 text-center text-xs text-rose-900 animate-pulse">
               Offline. Check server connection.
             </div>
           )}
 
-          <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50/30">
-            <div className="mx-auto max-w-full px-2 py-3 sm:px-4">
+          {pinnedMessages.length > 0 && (
+            <div className="shrink-0 border-b border-indigo-100 bg-indigo-50/70 px-3 py-1.5 flex items-center gap-2 text-xs text-indigo-900">
+              <FiBookmark className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+              <span className="font-bold shrink-0">
+                {pinnedMessages.length} Pinned:
+              </span>
+              <span className="truncate">{pinnedMessages[0].message}</span>
+            </div>
+          )}
+
+          {/* Message Feed starts at the very top edge */}
+          <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50/40">
+            <div className="mx-auto max-w-3xl px-2 py-2.5 sm:px-4">
               <MessageList
-                messages={messages}
+                messages={filteredMessages}
                 feedback={feedback}
                 apiBase={API_BASE}
                 onDeleteMessage={deleteMessage}
+                onTogglePin={togglePin}
+                onPreviewPdf={setPreviewFile}
+                onNotify={showToast}
               />
             </div>
           </div>
 
-          <div className="shrink-0 border-t border-slate-200/80 bg-white/50 backdrop-blur-md">
-            <div className="p-3 sm:p-4 bg-white/10">
-              <ChatInput
-                sendMessage={sendMessage}
-                sendFeedback={sendFeedback}
-                name={name}
-                room={room}
-                apiBase={API_BASE}
-                disabled={!socket.connected}
-              />
-            </div>
-            <ChatFooterBar room={room} />
+          {/* Sleek, compact composer pinned at bottom (no footer text) */}
+          <div className="shrink-0 border-t border-slate-200/80 bg-white p-2 sm:p-2.5">
+            <ChatInput
+              sendMessage={sendMessage}
+              sendFeedback={sendFeedback}
+              name={name}
+              room={room}
+              apiBase={API_BASE}
+              disabled={!socket.connected}
+              onNotify={showToast}
+            />
           </div>
-        </div>
+        </section>
+
+        {/* RIGHT COLUMN (~35% -> 4/12): ALL HEADERS, ROOM CONTROLS & STUDENT LAB HUB */}
+        <aside className="hidden lg:flex lg:col-span-4 h-full min-h-0 flex-col gap-3.5 overflow-y-auto pr-0.5">
+          {/* 1. Top Brand & Utility Header */}
+          <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-3.5 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 text-xs font-black text-white shadow-sm">
+                  CR
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-slate-900">ChatRooms</p>
+                  <span className="inline-block rounded-full bg-indigo-50 border border-indigo-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-indigo-600">
+                    LAB EDITION
+                  </span>
+                </div>
+              </div>
+              <Hide compact />
+            </div>
+          </div>
+
+          {/* 2. Active Room Control Card + Search & Filter */}
+          <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={onLeave}
+                className="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-slate-950 transition-colors font-semibold bg-slate-100 hover:bg-slate-200/70 border border-slate-200/70 px-2.5 py-1.5 rounded-lg"
+              >
+                <FiArrowLeft className="h-3.5 w-3.5" />
+                Leave
+              </button>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowUsers((v) => !v)}
+                  onMouseEnter={() => setShowUsers(true)}
+                  onMouseLeave={() => setShowUsers(false)}
+                  className="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-full border border-slate-200/70 transition-colors"
+                >
+                  <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
+                  <FiUsers className="h-3 w-3 text-slate-500" />
+                  <span className="text-[10px] text-slate-700 font-bold">
+                    <span className="text-indigo-600">{onlineCount}</span> ONLINE
+                  </span>
+                </button>
+
+                {showUsers && onlineCount > 0 && (
+                  <div className="absolute right-0 top-full mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-xl py-2 z-50">
+                    <div className="px-3 py-1 border-b border-slate-100 text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                      Active Members
+                    </div>
+                    <ul className="max-h-36 overflow-y-auto mt-1">
+                      {users.map((u, i) => (
+                        <li
+                          key={u.tabId || i}
+                          className="px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                        >
+                          <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full" />
+                          <span className="truncate">{u.name}</span>
+                          <span className="text-[9px] text-slate-400 ml-auto">
+                            #{u.tabId}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200/70 px-3 py-2">
+              <div className="text-sm font-bold text-slate-900">
+                Room: <span className="text-indigo-600 font-extrabold">{room}</span>
+              </div>
+              <span
+                className="inline-flex items-center gap-1 rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600"
+                title={
+                  roomMeta.expiresAt
+                    ? `Expires ${new Date(roomMeta.expiresAt).toLocaleString()}`
+                    : expiryBadge
+                }
+              >
+                <FiClock className="h-2.5 w-2.5 text-indigo-500" />
+                {expiryBadge}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 transition"
+              >
+                <FiShare2 className="h-3.5 w-3.5" />
+                Share Link
+              </button>
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100/70 transition"
+              >
+                Manage Links
+              </button>
+            </div>
+
+            {/* Compact Search & Filter */}
+            <div className="space-y-2 border-t border-slate-100 pt-2.5">
+              <div className="relative">
+                <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search messages, code, or files..."
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-8 pr-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                {FILTERS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFilter(f.id)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                      filter === f.id
+                        ? "bg-indigo-600 text-white"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* 3. Student Lab Workspace Section */}
+          <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-sm space-y-3">
+            <div className="rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 p-4 text-white shadow-sm">
+              <span className="inline-block rounded-full bg-white/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider">
+                Student Lab Hub
+              </span>
+              <h3 className="mt-2 text-base font-extrabold tracking-tight">
+                Your Lab Workspace
+              </h3>
+              <p className="mt-0.5 text-[11px] text-indigo-100 leading-relaxed">
+                Share notes, code snippets, and PDFs with your classmates.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-start gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
+                  <FiBookOpen className="h-4 w-4" />
+                </span>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900">Share Knowledge</h4>
+                  <p className="mt-0.5 text-[11px] text-slate-500 leading-snug">
+                    Exchange useful lab materials, notes, and PDFs in real time.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
+                  <FiZap className="h-4 w-4" />
+                </span>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900">Quick Access</h4>
+                  <p className="mt-0.5 text-[11px] text-slate-500 leading-snug">
+                    Find and copy important code snippets and files easily on lab PCs.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
+                  <FiFolder className="h-4 w-4" />
+                </span>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900">Stay Organized</h4>
+                  <p className="mt-0.5 text-[11px] text-slate-500 leading-snug">
+                    Pin key messages and filter by Code or PDFs to keep resources together.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-900">
+                <FiCopy className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                <span>Helpful Lab Tip</span>
+              </div>
+              <p className="mt-1 text-[11px] text-indigo-800/80 leading-relaxed">
+                Use <strong>Copy Code</strong> on any snippet to preserve exact indentation, or generate a temporary read-only link above.
+              </p>
+            </div>
+          </div>
+        </aside>
       </div>
+
+      <PdfPreviewModal
+        file={previewFile}
+        onClose={() => setPreviewFile(null)}
+        onNotify={showToast}
+      />
+      <ShareLinkModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        room={room}
+        userName={name}
+        apiBase={API_BASE}
+        onNotify={showToast}
+      />
+      <ToastContainer toasts={toasts} onDismiss={dismiss} />
     </div>
   );
 }

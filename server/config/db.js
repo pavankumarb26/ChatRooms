@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Message = require("../models/messageSchema");
 const Room = require("../models/roomSchema");
 const Document = require("../models/documentSchema");
+const ShareLink = require("../models/shareLinkSchema");
 
 const connectDB = async () => {
   try {
@@ -10,12 +11,17 @@ const connectDB = async () => {
 
     const rooms = mongoose.connection.collection("rooms");
 
-    // Remove legacy index from old schema (roomId), if it exists.
+    // Remove legacy index from old schema (roomId), if the collection & index exist.
     try {
       await rooms.dropIndex("roomId_1");
       console.log("Dropped legacy index: roomId_1");
     } catch (indexErr) {
-      if (indexErr.codeName !== "IndexNotFound") {
+      if (
+        indexErr.codeName !== "IndexNotFound" &&
+        indexErr.codeName !== "NamespaceNotFound" &&
+        indexErr.code !== 26 &&
+        indexErr.code !== 27
+      ) {
         throw indexErr;
       }
     }
@@ -23,10 +29,11 @@ const connectDB = async () => {
     // Ensure password is the unique room identifier.
     await rooms.createIndex({ password: 1 }, { unique: true });
 
-    // ✅ Force recreate TTL indexes from schema
+    // ✅ Sync indexes from updated schemas
     await Message.syncIndexes();
     await Room.syncIndexes();
     await Document.syncIndexes();
+    await ShareLink.syncIndexes();
     console.log("Indexes synced ✅");
 
   } catch (error) {

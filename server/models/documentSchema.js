@@ -35,7 +35,38 @@ const documentSchema = new mongoose.Schema(
     },
     fileData: {
       type: Buffer,
-      required: true,
+      required: false,
+    },
+    storageProvider: {
+      type: String,
+      enum: ["cloudinary", "mongo"],
+      default: "mongo",
+    },
+    publicId: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    secureUrl: {
+      type: String,
+      default: null,
+    },
+    resourceType: {
+      type: String,
+      default: "raw",
+    },
+    cloudinaryFormat: {
+      type: String,
+      default: null,
+    },
+    uploadedBy: {
+      type: String,
+      default: "",
+    },
+    pendingDeletion: {
+      type: Boolean,
+      default: false,
+      index: true,
     },
     extractedText: {
       type: String,
@@ -72,6 +103,5 @@ const documentSchema = new mongoose.Schema(
 
 documentSchema.index({ userId: 1, uploadDate: -1 });
 documentSchema.index({ roomId: 1, uploadDate: -1 });
-documentSchema.index({ uploadDate: 1 }, { expireAfterSeconds: 86400 });
 
 module.exports = mongoose.model("Document", documentSchema);

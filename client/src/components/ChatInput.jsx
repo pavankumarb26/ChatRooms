@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from "react";
+import { FiPaperclip, FiSmile, FiMic, FiSend } from "react-icons/fi";
 
 export default function ChatInput({
   sendMessage,
@@ -7,6 +8,7 @@ export default function ChatInput({
   room,
   apiBase,
   disabled = false,
+  onNotify,
 }) {
   const [input, setInput] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -26,8 +28,7 @@ export default function ChatInput({
     };
   }, []);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
+  const submitCurrent = () => {
     if (disabled || isRecording) return;
     if (!input.trim()) return;
     sendMessage(input.replace(/\r\n/g, "\n"));
@@ -35,14 +36,15 @@ export default function ChatInput({
     sendFeedback("");
   };
 
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    submitCurrent();
+  };
+
   const handleKeyDown = (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
-      if (disabled || isRecording) return;
-      if (!input.trim()) return;
-      sendMessage(input.replace(/\r\n/g, "\n"));
-      setInput("");
-      sendFeedback("");
+      submitCurrent();
     }
   };
 
@@ -66,12 +68,13 @@ export default function ChatInput({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Upload failed");
       if (caption) setInput("");
+      onNotify?.(`Uploaded ${file.name}`, "success");
     } catch (err) {
       const fallback =
         err?.message === "Failed to fetch"
-          ? "Upload failed: backend unreachable or blocked by CORS. Check server URL and CORS settings."
+          ? "Upload failed: backend unreachable or blocked by CORS."
           : err?.message || "Upload failed";
-      alert(fallback);
+      onNotify?.(fallback, "error");
     } finally {
       setUploading(false);
     }
@@ -106,14 +109,11 @@ export default function ChatInput({
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       audioChunksRef.current = [];
-
       const mediaRecorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
       mediaRecorderRef.current = mediaRecorder;
 
       mediaRecorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) {
-          audioChunksRef.current.push(e.data);
-        }
+        if (e.data && e.data.size > 0) audioChunksRef.current.push(e.data);
       };
 
       mediaRecorder.onstop = () => {
@@ -121,7 +121,6 @@ export default function ChatInput({
         const audioFile = new File([audioBlob], `voice-note-${Date.now()}.webm`, {
           type: "audio/webm",
         });
-
         stream.getTracks().forEach((track) => track.stop());
         uploadFile(audioFile);
       };
@@ -129,12 +128,9 @@ export default function ChatInput({
       mediaRecorder.start();
       setIsRecording(true);
       setRecordSec(0);
-
-      timerRef.current = setInterval(() => {
-        setRecordSec((prev) => prev + 1);
-      }, 1000);
+      timerRef.current = setInterval(() => setRecordSec((prev) => prev + 1), 1000);
     } catch (err) {
-      alert("Microphone access denied or audio recording failed: " + err.message);
+      onNotify?.("Microphone access denied: " + err.message, "error");
     }
   };
 
@@ -153,14 +149,10 @@ export default function ChatInput({
   };
 
   const popularEmojis = [
-    "😀", "😂", "🥰", "👍", "👎", "❤️", "🔥", "💻",
-    "⭐", "🚀", "👏", "🎉", "👀", "🤔", "💡", "⚠️"
+    "😀", "👍", "🔥", "💻",
+    "📚", "📝", "✅", "⚠️",
+    "🚀", "💡", "🎯", "👏",
   ];
-
-  const addEmoji = (emoji) => {
-    setInput((prev) => prev + emoji);
-    setShowEmoji(false);
-  };
 
   return (
     <div
@@ -171,35 +163,34 @@ export default function ChatInput({
     >
       {isDragging && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-indigo-500 bg-indigo-50/90 text-indigo-900 backdrop-blur-sm pointer-events-none">
-          <span className="text-xl mb-1 animate-bounce">📥</span>
-          <span className="text-xs font-semibold">Drop file to attach</span>
+          <span className="text-xs font-bold">Drop PDF or image to upload</span>
         </div>
       )}
 
-      {/* Hidden File input */}
       <input
         ref={fileRef}
         type="file"
         id="chat-file"
-        accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.png,.jpg,.jpeg,.gif,.webp,.zip,.rar,.7z,.tar,.gz"
+        accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.webm,.wav,.mp3,.ogg,.m4a"
         onChange={handleFileChange}
         disabled={uploading || disabled}
         className="hidden"
       />
 
-      {/* Message Form */}
       <form
         onSubmit={handleSubmit}
-        className={`flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm relative focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-indigo-500/10 transition-all duration-150 ${disabled ? "opacity-60" : ""}`}
+        className={`flex flex-col gap-1.5 rounded-xl border border-slate-200 bg-white p-2 shadow-sm relative focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/15 transition-all duration-150 ${
+          disabled ? "opacity-60" : ""
+        }`}
       >
         <textarea
           value={input}
-          rows={2}
+          rows={1}
           disabled={disabled || isRecording}
           onChange={(e) => setInput(e.target.value)}
-          onFocus={() => !disabled && sendFeedback(`${name} is typing a message`)}
+          onFocus={() => !disabled && sendFeedback(`${name} is typing...`)}
           onKeyDown={(e) => {
-            if (!disabled) sendFeedback(`✍ ${name} is typing a message`);
+            if (!disabled) sendFeedback(`✍ ${name} is typing...`);
             handleKeyDown(e);
           }}
           onBlur={() => sendFeedback("")}
@@ -208,42 +199,45 @@ export default function ChatInput({
               ? "Recording voice note..."
               : disabled
               ? "Waiting for connection…"
-              : "Message or paste code — Ctrl+Enter to send"
+              : "Type a message or paste code with ```lang ... ``` (Ctrl+Enter to send)"
           }
-          className="w-full resize-none rounded-lg border-0 p-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:bg-slate-50 font-medium"
+          className="w-full min-h-[38px] max-h-28 resize-y rounded-lg border-0 px-2 py-1.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:bg-slate-50 font-medium"
         />
 
-        <div className="flex items-center justify-between border-t border-slate-100 pt-2 shrink-0 relative">
+        <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 relative">
           <div className="flex items-center gap-1">
-            {/* File input click label */}
             <label
               htmlFor="chat-file"
-              className={`rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
-              title="Attach a file"
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition ${
+                disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
+              }`}
+              title="Upload PDF or Image"
             >
-              📎
+              <FiPaperclip className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">PDF / Image</span>
             </label>
 
-            {/* Emoji Toggle */}
             <button
               type="button"
               disabled={disabled}
               onClick={() => setShowEmoji(!showEmoji)}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"
               title="Insert Emoji"
             >
-              😀
+              <FiSmile className="h-4 w-4" />
             </button>
 
-            {/* Emoji Picker Popup */}
             {showEmoji && (
-              <div className="absolute bottom-full left-0 mb-2 w-52 rounded-xl border border-slate-200 bg-white p-2 shadow-xl z-50 grid grid-cols-4 gap-1 animate-in fade-in duration-100">
+              <div className="absolute bottom-full left-0 mb-2 w-48 rounded-xl border border-slate-200 bg-white p-2 shadow-xl z-50 grid grid-cols-4 gap-1">
                 {popularEmojis.map((emoji) => (
                   <button
                     key={emoji}
                     type="button"
-                    onClick={() => addEmoji(emoji)}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-lg hover:bg-slate-50 transition-colors"
+                    onClick={() => {
+                      setInput((prev) => prev + emoji);
+                      setShowEmoji(false);
+                    }}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-base hover:bg-slate-100 transition"
                   >
                     {emoji}
                   </button>
@@ -251,25 +245,24 @@ export default function ChatInput({
               </div>
             )}
 
-            {/* Audio Recorder button */}
             {!isRecording ? (
               <button
                 type="button"
                 disabled={disabled || uploading}
                 onClick={startRecording}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 transition-colors"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-rose-600 transition"
                 title="Record Voice Note"
               >
-                🎤
+                <FiMic className="h-4 w-4" />
               </button>
             ) : (
               <div className="flex items-center gap-2 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-lg text-rose-600 font-semibold text-xs animate-pulse">
-                <span className="w-1.5 h-1.5 bg-rose-600 rounded-full animate-ping" />
+                <span className="w-1.5 h-1.5 bg-rose-600 rounded-full" />
                 <span>REC {formatTime(recordSec)}</span>
                 <button
                   type="button"
                   onClick={stopRecording}
-                  className="bg-rose-600 text-white rounded px-1.5 py-0.5 hover:bg-rose-700 transition"
+                  className="bg-rose-600 text-white rounded px-1.5 py-0.5 hover:bg-rose-700"
                 >
                   Stop
                 </button>
@@ -278,21 +271,22 @@ export default function ChatInput({
           </div>
 
           <div className="flex items-center gap-2">
-            {uploading && <span className="text-xs text-slate-400 animate-pulse font-semibold">Uploading...</span>}
+            {uploading && (
+              <span className="text-xs text-indigo-600 animate-pulse font-semibold">
+                Uploading…
+              </span>
+            )}
             <button
               type="submit"
               disabled={uploading || disabled || isRecording}
-              className="rounded-lg bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-xs font-bold text-white transition shadow-md shadow-indigo-600/10 border border-indigo-700 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 px-3.5 py-1.5 text-xs font-bold text-white transition shadow-sm disabled:opacity-50"
             >
+              <FiSend className="h-3.5 w-3.5" />
               Send
             </button>
           </div>
         </div>
       </form>
-
-      <p className="mt-2 text-center text-[10px] text-slate-400 sm:text-left font-medium">
-        Tip: Ctrl+Enter to send · Drag files directly onto input area to attach
-      </p>
     </div>
   );
 }

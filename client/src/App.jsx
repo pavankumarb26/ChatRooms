@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
 import Home from "./pages/Home.jsx";
 import Chat from "./components/Chat.jsx";
+import SharedRoomPage from "./pages/SharedRoomPage.jsx";
 import AppLayout from "./components/AppLayout.jsx";
 import socket, { parseRoomJoined } from "./socket";
-import Hide from "./components/Hide.jsx"
+import Hide from "./components/Hide.jsx";
 
 const SESSION_KEY = "chat_websocket_session";
+
+function getShareCodeFromUrl() {
+  const match = window.location.pathname.match(/^\/r\/([A-Za-z0-9]{6,16})\/?$/);
+  return match ? match[1] : null;
+}
 
 function loadSession() {
   try {
@@ -28,19 +34,39 @@ function clearSession() {
 }
 
 export default function App() {
+  const [shareCode, setShareCode] = useState(() => getShareCodeFromUrl());
   const [room, setRoom] = useState(null);
+  const [availability, setAvailability] = useState(null);
+  const [expiresAt, setExpiresAt] = useState(null);
   const [name, setName] = useState("");
   const [initialMessages, setInitialMessages] = useState([]);
-  const [restoring, setRestoring] = useState(() => !!loadSession());
+  const [restoring, setRestoring] = useState(() => !getShareCodeFromUrl() && !!loadSession());
 
-  const handleRoomJoined = ({ roomId, messages, name: displayName }) => {
+  useEffect(() => {
+    const onPopState = () => {
+      setShareCode(getShareCodeFromUrl());
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const handleRoomJoined = ({
+    roomId,
+    availability: avail = null,
+    expiresAt: exp = null,
+    messages,
+    name: displayName,
+  }) => {
     setName(displayName);
     setRoom(roomId);
+    setAvailability(avail);
+    setExpiresAt(exp);
     setInitialMessages(messages ?? []);
     saveSession(roomId, displayName);
   };
 
   useEffect(() => {
+    if (shareCode) return;
     const onConnect = () => console.log("Socket connected:", socket.id);
     const onErr = (err) => console.log("Socket error:", err.message);
     socket.on("connect", onConnect);
@@ -49,9 +75,10 @@ export default function App() {
       socket.off("connect", onConnect);
       socket.off("connect_error", onErr);
     };
-  }, []);
+  }, [shareCode]);
 
   useEffect(() => {
+    if (shareCode) return;
     const saved = loadSession();
     if (!saved) return;
 
@@ -73,11 +100,13 @@ export default function App() {
 
     function onJoined(payload) {
       teardownListeners();
-      const { roomId, messages } = parseRoomJoined(payload);
+      const parsed = parseRoomJoined(payload);
       setName(saved.name);
-      setRoom(roomId);
-      setInitialMessages(messages);
-      saveSession(roomId, saved.name);
+      setRoom(parsed.roomId);
+      setAvailability(parsed.availability);
+      setExpiresAt(parsed.expiresAt);
+      setInitialMessages(parsed.messages);
+      saveSession(parsed.roomId, saved.name);
       setRestoring(false);
     }
 
@@ -90,33 +119,60 @@ export default function App() {
     return () => {
       teardownListeners();
     };
-  }, []);
+  }, [shareCode]);
 
-  return (
-    <AppLayout>
-      <Hide/>
-      {restoring ? (
-        <div className="flex flex-1 flex-col items-center justify-center px-4 py-16">
-          <div className="h-10 w-10 animate-spin rounded-full border-2 border-slate-200 border-t-slate-800" />
-          <p className="mt-4 text-sm text-slate-600">Restoring your chat…</p>
-        </div>
-      ) : !room ? (
-        <Home onRoomJoined={handleRoomJoined} />
-      ) : (
-        <Chat
-          key={room}
-          room={room}
-          name={name}
-          initialMessages={initialMessages}
-          onLeave={() => {
-            socket.emit("leave-room", { password: room });
-            clearSession();
-            setRoom(null);
-            setName("");
-            setInitialMessages([]);
+  if (shareCode) {
+    return (
+      <AppLayout>
+        <SharedRoomPage
+          code={shareCode}
+          onGoHome={() => {
+            window.history.pushState({}, "", "/");
+            setShareCode(null);
           }}
         />
-      )}
-    </AppLayout>
+      </AppLayout>
+    );
+  }
+
+  if (restoring) {
+    return (
+      <AppLayout>
+        <div className="flex flex-1 flex-col items-center justify-center px-4 py-16">
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600" />
+          <p className="mt-4 text-sm text-slate-600">Restoring your room…</p>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (!room) {
+    return (
+      <AppLayout>
+        <Hide />
+        <Home onRoomJoined={handleRoomJoined} />
+      </AppLayout>
+    );
+  }
+
+  // Active room: dedicated 100vh two-column workspace with zero outer page chrome
+  return (
+    <div className="h-screen w-screen overflow-hidden bg-gradient-to-tr from-slate-100 via-slate-50 to-indigo-50/50 text-slate-800 antialiased font-sans">
+      <Chat
+        key={room}
+        room={room}
+        name={name}
+        availability={availability}
+        expiresAt={expiresAt}
+        initialMessages={initialMessages}
+        onLeave={() => {
+          socket.emit("leave-room", { password: room });
+          clearSession();
+          setRoom(null);
+          setName("");
+          setInitialMessages([]);
+        }}
+      />
+    </div>
   );
 }

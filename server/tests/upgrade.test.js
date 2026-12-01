@@ -1,0 +1,146 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  normalizeAvailability,
+  computeExpiresAt,
+  isRoomExpired,
+} = require("../utils/roomAvailability");
+const {
+  isCloudinaryConfigured,
+  validateFileContent,
+  uploadBufferToCloudinary,
+  deleteFromCloudinary,
+} = require("../services/cloudinaryService");
+const {
+  generateShortCode,
+  normalizeDuration,
+  LINK_DURATIONS_MS,
+} = require("../services/shareLinkService");
+
+test("Room availability: normalizeAvailability & computeExpiresAt for 1d, 10d, 30d, permanent", () => {
+  const base = new Date("2026-01-01T00:00:00.000Z");
+
+  assert.equal(normalizeAvailability("1d"), "1d");
+  assert.equal(normalizeAvailability("10d"), "10d");
+  assert.equal(normalizeAvailability("30d"), "30d");
+  assert.equal(normalizeAvailability("permanent"), "permanent");
+  assert.equal(normalizeAvailability("99d"), null);
+
+  const exp1 = computeExpiresAt("1d", base);
+  assert.equal(exp1.toISOString(), "2026-01-02T00:00:00.000Z");
+
+  const exp10 = computeExpiresAt("10d", base);
+  assert.equal(exp10.toISOString(), "2026-01-11T00:00:00.000Z");
+
+  const exp30 = computeExpiresAt("30d", base);
+  assert.equal(exp30.toISOString(), "2026-01-31T00:00:00.000Z");
+
+  const expPerm = computeExpiresAt("permanent", base);
+  assert.equal(expPerm, null);
+});
+
+test("Room availability: isRoomExpired handles active, expired, permanent, and legacy rooms", () => {
+  const now = new Date("2026-01-10T00:00:00.000Z");
+
+  assert.equal(isRoomExpired(null, now), true);
+  assert.equal(
+    isRoomExpired({ availability: "permanent", expiresAt: null }, now),
+    false
+  );
+  assert.equal(
+    isRoomExpired(
+      { availability: "10d", expiresAt: new Date("2026-01-11T00:00:00.000Z") },
+      now
+    ),
+    false
+  );
+  assert.equal(
+    isRoomExpired(
+      { availability: "1d", expiresAt: new Date("2026-01-05T00:00:00.000Z") },
+      now
+    ),
+    true
+  );
+  // Legacy room without availability or expiresAt should remain accessible
+  assert.equal(isRoomExpired({ password: "legacy-room" }, now), false);
+});
+
+test("Cloudinary validation: accepts valid PDF and image signatures", () => {
+  const pdfBuf = Buffer.from("%PDF-1.7\n%sample", "ascii");
+  assert.equal(validateFileContent(pdfBuf, "application/pdf", "lab.pdf").valid, true);
+
+  const pngBuf = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+  assert.equal(validateFileContent(pngBuf, "image/png", "shot.png").valid, true);
+
+  const jpgBuf = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00]);
+  assert.equal(validateFileContent(jpgBuf, "image/jpeg", "photo.jpg").valid, true);
+
+  const gifBuf = Buffer.from("GIF89a...", "ascii");
+  assert.equal(validateFileContent(gifBuf, "image/gif", "anim.gif").valid, true);
+
+  const webpBuf = Buffer.from("RIFF\x00\x00\x00\x00WEBP", "ascii");
+  assert.equal(validateFileContent(webpBuf, "image/webp", "pic.webp").valid, true);
+});
+
+test("Cloudinary validation: rejects spoofed or unsupported files", () => {
+  const fakePdf = Buffer.from("MZ\x90\x00not a pdf", "ascii");
+  assert.equal(validateFileContent(fakePdf, "application/pdf", "evil.pdf").valid, false);
+
+  const fakePng = Buffer.from("<html>not an image</html>", "ascii");
+  assert.equal(validateFileContent(fakePng, "image/png", "fake.png").valid, false);
+
+  assert.equal(
+    validateFileContent(Buffer.from("hello"), "application/x-msdownload", "app.exe").valid,
+    false
+  );
+  assert.equal(validateFileContent(Buffer.alloc(0), "application/pdf", "empty.pdf").valid, false);
+});
+
+test("Cloudinary error handling when credentials are not configured", async () => {
+  const prev = {
+    name: process.env.CLOUDINARY_CLOUD_NAME,
+    key: process.env.CLOUDINARY_API_KEY,
+    secret: process.env.CLOUDINARY_API_SECRET,
+  };
+  delete process.env.CLOUDINARY_CLOUD_NAME;
+  delete process.env.CLOUDINARY_API_KEY;
+  delete process.env.CLOUDINARY_API_SECRET;
+
+  try {
+    assert.equal(isCloudinaryConfigured(), false);
+    await assert.rejects(
+      () =>
+        uploadBufferToCloudinary(Buffer.from("%PDF-1.4"), {
+          roomId: "test",
+          fileName: "a.pdf",
+          resourceType: "raw",
+        }),
+      (err) => err.code === "CLOUDINARY_NOT_CONFIGURED"
+    );
+
+    const delRes = await deleteFromCloudinary("some/public_id", "raw");
+    assert.equal(delRes.ok, false);
+  } finally {
+    if (prev.name) process.env.CLOUDINARY_CLOUD_NAME = prev.name;
+    if (prev.key) process.env.CLOUDINARY_API_KEY = prev.key;
+    if (prev.secret) process.env.CLOUDINARY_API_SECRET = prev.secret;
+  }
+});
+
+test("Share links: short alphanumeric codes and duration validation", () => {
+  const codes = new Set();
+  for (let i = 0; i < 50; i++) {
+    const code = generateShortCode();
+    assert.match(code, /^[A-Za-z0-9]{8}$/);
+    codes.add(code);
+  }
+  assert.equal(codes.size, 50);
+
+  assert.equal(normalizeDuration("1h"), "1h");
+  assert.equal(normalizeDuration("24h"), "24h");
+  assert.equal(normalizeDuration("7d"), "7d");
+  assert.equal(normalizeDuration("365d"), null);
+  assert.equal(LINK_DURATIONS_MS["1h"], 3600000);
+  assert.equal(LINK_DURATIONS_MS["24h"], 86400000);
+  assert.equal(LINK_DURATIONS_MS["7d"], 604800000);
+});

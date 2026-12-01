@@ -1,8 +1,7 @@
-// models/messageSchema.js
 const mongoose = require("mongoose");
 
 const messageSchema = new mongoose.Schema({
-  roomId: { type: String, required: true },
+  roomId: { type: String, required: true, index: true },
   name: { type: String, required: true },
   message: { type: String, required: true },
   kind: { type: String, enum: ["text", "file"], default: "text" },
@@ -11,10 +10,14 @@ const messageSchema = new mongoose.Schema({
     ref: "Document",
     required: false,
   },
-  createdAt: { type: Date, default: Date.now }, // ✅ timestamp for TTL
+  isQuestion: { type: Boolean, default: false },
+  isPinned: { type: Boolean, default: false },
+  pinnedBy: { type: String, default: null },
+  pinnedAt: { type: Date, default: null },
+  createdAt: { type: Date, default: Date.now },
 });
 
-// TTL index: delete messages 1 hour (3600 seconds) after creation
-messageSchema.index({ createdAt: 1 }, { expireAfterSeconds: 86400 });
+messageSchema.index({ roomId: 1, createdAt: 1 });
+messageSchema.index({ roomId: 1, isPinned: 1, createdAt: -1 });
 
 module.exports = mongoose.model("Message", messageSchema);

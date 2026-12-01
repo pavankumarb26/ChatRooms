@@ -11,12 +11,18 @@ const socket = io(SOCKET_ORIGIN, {
   transports: ["websocket"],
 });
 
-/** Server sends { roomId, messages }; older clients may receive a string room id only. */
+/** Server sends { roomId, availability, expiresAt, messages }; older clients may receive a string room id only. */
 export function parseRoomJoined(payload) {
-  if (payload == null) return { roomId: "", messages: [] };
-  if (typeof payload === "string") return { roomId: payload, messages: [] };
+  if (payload == null) {
+    return { roomId: "", availability: null, expiresAt: null, messages: [] };
+  }
+  if (typeof payload === "string") {
+    return { roomId: payload, availability: null, expiresAt: null, messages: [] };
+  }
   return {
     roomId: payload.roomId ?? "",
+    availability: payload.availability ?? null,
+    expiresAt: payload.expiresAt ?? null,
     messages: Array.isArray(payload.messages) ? payload.messages : [],
   };
 }
