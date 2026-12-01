@@ -79,7 +79,7 @@ export default function JoinRoom({ onRoomJoined, onBack }) {
           </label>
           <input
             className="w-full px-4 py-3 bg-slate-50/70 border border-slate-200 text-slate-900 rounded-xl text-sm focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition placeholder-slate-400"
-            placeholder="e.g. Pavan Kumar"
+            placeholder="e.g. John"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
           />
