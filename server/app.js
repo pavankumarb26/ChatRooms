@@ -78,6 +78,8 @@ const defaultOrigins = [
   "http://127.0.0.1:3000",
   "http://localhost:5173",
   "http://127.0.0.1:5173",
+  "https://chatspacy.vercel.app",
+  "https://chatrooms-2-0up1.onrender.com",
 ];
 const envOriginSources = [
   process.env.FRONTEND_URL,
@@ -129,6 +131,13 @@ const shareAccessLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Too many requests to shared links. Please try again later." },
+});
+
+app.get("/", (req, res) => {
+  res.status(200).json({
+    message: "Chatrooms Backend is Running 🚀",
+    status: "OK"
+  });
 });
 
 app.get("/api/health", (_req, res) => {
@@ -293,7 +302,7 @@ app.post("/api/upload", uploadLimiter, handleMulterUpload, async (req, res) => {
   } catch (e) {
     // Compensating cleanup to avoid orphaned Cloudinary files
     if (uploadedPublicId) {
-      await deleteFromCloudinary(uploadedPublicId, uploadedResourceType).catch(() => {});
+      await deleteFromCloudinary(uploadedPublicId, uploadedResourceType).catch(() => { });
     }
     console.error("[Upload] Error:", e);
     return res.status(500).json({ error: e.message || "Upload failed" });
@@ -666,12 +675,12 @@ io.on("connection", (socket) => {
         isPinned: Boolean(m.isPinned),
         document: m.documentId
           ? {
-              _id: m.documentId._id,
-              fileName: m.documentId.fileName,
-              mimeType: m.documentId.mimeType,
-              fileSize: m.documentId.fileSize,
-              storageProvider: m.documentId.storageProvider || "mongo",
-            }
+            _id: m.documentId._id,
+            fileName: m.documentId.fileName,
+            mimeType: m.documentId.mimeType,
+            fileSize: m.documentId.fileSize,
+            storageProvider: m.documentId.storageProvider || "mongo",
+          }
           : null,
       }));
 
