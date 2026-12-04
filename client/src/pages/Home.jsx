@@ -33,6 +33,9 @@ export default function Home({ onRoomJoined }) {
           <div className="w-14 h-14 bg-gradient-to-tr from-indigo-600 to-violet-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl text-white shadow-lg shadow-indigo-500/20">
             <FiMessageCircle />
           </div>
+          <h1 className="text-sm font-sm tracking-tight text-slate-900 ">
+            you can upload files also...
+          </h1>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
             Student Collaboration Rooms
           </h1>
