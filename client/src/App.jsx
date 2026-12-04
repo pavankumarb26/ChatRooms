@@ -5,6 +5,7 @@ import SharedRoomPage from "./pages/SharedRoomPage.jsx";
 import AppLayout from "./components/AppLayout.jsx";
 import socket, { parseRoomJoined } from "./socket";
 import Hide from "./components/Hide.jsx";
+import { ThemeProvider } from "./context/ThemeContext.jsx";
 
 const SESSION_KEY = "chat_websocket_session";
 
@@ -123,56 +124,64 @@ export default function App() {
 
   if (shareCode) {
     return (
-      <AppLayout>
-        <SharedRoomPage
-          code={shareCode}
-          onGoHome={() => {
-            window.history.pushState({}, "", "/");
-            setShareCode(null);
-          }}
-        />
-      </AppLayout>
+      <ThemeProvider>
+        <AppLayout>
+          <SharedRoomPage
+            code={shareCode}
+            onGoHome={() => {
+              window.history.pushState({}, "", "/");
+              setShareCode(null);
+            }}
+          />
+        </AppLayout>
+      </ThemeProvider>
     );
   }
 
   if (restoring) {
     return (
-      <AppLayout>
-        <div className="flex flex-1 flex-col items-center justify-center px-4 py-16">
-          <div className="h-10 w-10 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600" />
-          <p className="mt-4 text-sm text-slate-600">Restoring your room…</p>
-        </div>
-      </AppLayout>
+      <ThemeProvider>
+        <AppLayout>
+          <div className="flex flex-1 flex-col items-center justify-center px-4 py-16">
+            <div className="h-9 w-9 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600 dark:border-[#383838] dark:border-t-[#10A37F]" />
+            <p className="mt-4 text-sm text-slate-600 dark:text-[#A0A0A0]">Restoring your room…</p>
+          </div>
+        </AppLayout>
+      </ThemeProvider>
     );
   }
 
   if (!room) {
     return (
-      <AppLayout>
-        <Hide />
-        <Home onRoomJoined={handleRoomJoined} />
-      </AppLayout>
+      <ThemeProvider>
+        <AppLayout>
+          <Hide />
+          <Home onRoomJoined={handleRoomJoined} />
+        </AppLayout>
+      </ThemeProvider>
     );
   }
 
   // Active room: dedicated 100vh two-column workspace with zero outer page chrome
   return (
-    <div className="h-screen w-screen overflow-hidden bg-gradient-to-tr from-slate-100 via-slate-50 to-indigo-50/50 text-slate-800 antialiased font-sans">
-      <Chat
-        key={room}
-        room={room}
-        name={name}
-        availability={availability}
-        expiresAt={expiresAt}
-        initialMessages={initialMessages}
-        onLeave={() => {
-          socket.emit("leave-room", { password: room });
-          clearSession();
-          setRoom(null);
-          setName("");
-          setInitialMessages([]);
-        }}
-      />
-    </div>
+    <ThemeProvider>
+      <div className="h-screen w-screen overflow-hidden bg-gradient-to-tr from-slate-100 via-slate-50 to-indigo-50/50 dark:bg-none dark:bg-[#181818] text-slate-800 dark:text-[#ECECEC] antialiased font-sans">
+        <Chat
+          key={room}
+          room={room}
+          name={name}
+          availability={availability}
+          expiresAt={expiresAt}
+          initialMessages={initialMessages}
+          onLeave={() => {
+            socket.emit("leave-room", { password: room });
+            clearSession();
+            setRoom(null);
+            setName("");
+            setInitialMessages([]);
+          }}
+        />
+      </div>
+    </ThemeProvider>
   );
 }

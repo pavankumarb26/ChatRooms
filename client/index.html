@@ -34,6 +34,33 @@
 
   <!-- Canonical URL -->
   <link rel="canonical" href="https://chatspacy.vercel.app/" />
+
+  <!-- Typography: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Apply saved theme before first paint (Dark Terminal is default) -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("chatrooms_theme");
+        var theme = saved === "light" ? "light" : "dark";
+        if (theme === "dark") {
+          document.documentElement.classList.add("dark");
+        } else {
+          document.documentElement.classList.remove("dark");
+        }
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {
+        document.documentElement.classList.add("dark");
+        document.documentElement.dataset.theme = "dark";
+      }
+    })();
+  </script>
 </head>
 
 <body>

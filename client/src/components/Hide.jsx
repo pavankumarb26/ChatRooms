@@ -13,8 +13,8 @@ export default function Hide({ compact = false }) {
           type="button"
           className={
             compact
-              ? "px-2.5 py-1 text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-200 transition"
-              : "px-3 py-1 text-sm bg-gray-200 text-black rounded-md shadow-sm hover:bg-gray-300 transition"
+              ? "px-2.5 py-1 text-[11px] font-medium bg-slate-100 dark:bg-[#2F2F2F] text-slate-700 dark:text-[#ECECEC] border border-slate-200 dark:border-[#383838] rounded-lg hover:bg-slate-200 dark:hover:bg-[#3A3A3A] transition"
+              : "px-3 py-1 text-sm bg-gray-200 dark:bg-[#2F2F2F] text-black dark:text-[#ECECEC] dark:border dark:border-[#383838] rounded-md shadow-sm hover:bg-gray-300 dark:hover:bg-[#3A3A3A] transition"
           }
         >
           Black Screen
@@ -29,8 +29,8 @@ export default function Hide({ compact = false }) {
           type="button"
           className={
             compact
-              ? "px-2.5 py-1 text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-200 transition"
-              : "px-3 py-1 text-sm bg-gray-200 text-black rounded-md shadow-sm hover:bg-gray-300 transition"
+              ? "px-2.5 py-1 text-[11px] font-medium bg-slate-100 dark:bg-[#2F2F2F] text-slate-700 dark:text-[#ECECEC] border border-slate-200 dark:border-[#383838] rounded-lg hover:bg-slate-200 dark:hover:bg-[#3A3A3A] transition"
+              : "px-3 py-1 text-sm bg-gray-200 dark:bg-[#2F2F2F] text-black dark:text-[#ECECEC] dark:border dark:border-[#383838] rounded-md shadow-sm hover:bg-gray-300 dark:hover:bg-[#3A3A3A] transition"
           }
         >
           No Internet

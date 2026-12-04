@@ -156,3 +156,56 @@ test("Upload validation rejects spoofed PDF signature", async () => {
   const data = await res.json();
   assert.match(data.error, /Invalid PDF/i);
 });
+
+test("Socket.IO connects, creates/joins a 1-day room, and exchanges a real-time message", async () => {
+  const { io: ioClient } = require("../../client/node_modules/socket.io-client");
+  const socketRoom = `${runPrefix}-sock`;
+  const client = ioClient(baseUrl, {
+    path: "/socket.io",
+    transports: ["websocket", "polling"],
+    forceNew: true,
+  });
+
+  try {
+    await new Promise((resolve, reject) => {
+      client.once("connect", resolve);
+      client.once("connect_error", reject);
+    });
+
+    await new Promise((resolve, reject) => {
+      client.once("room-created", resolve);
+      client.once("error-message", (m) => reject(new Error(m)));
+      client.emit("create-room", {
+        password: socketRoom,
+        availability: "1d",
+        ownerName: "SocketTester",
+      });
+    });
+
+    const joined = await new Promise((resolve, reject) => {
+      client.once("room-joined", resolve);
+      client.once("error-message", (m) => reject(new Error(m)));
+      client.emit("join-room", { password: socketRoom, name: "SocketTester" });
+    });
+
+    assert.equal(joined.roomId, socketRoom);
+    assert.equal(joined.availability, "1d");
+    assert.ok(joined.expiresAt);
+
+    const received = await new Promise((resolve, reject) => {
+      client.once("chat-message", resolve);
+      client.once("error-message", (m) => reject(new Error(m)));
+      client.emit("message", {
+        password: socketRoom,
+        message: "Hello from Socket.IO test!",
+      });
+    });
+
+    assert.equal(received.message, "Hello from Socket.IO test!");
+    assert.equal(received.name, "SocketTester");
+  } finally {
+    client.disconnect();
+    await Message.deleteMany({ roomId: socketRoom });
+    await Room.deleteMany({ password: socketRoom });
+  }
+});

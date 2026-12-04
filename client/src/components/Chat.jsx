@@ -17,6 +17,7 @@ import { API_BASE } from "../apiBase.js";
 import ChatInput from "./ChatInput";
 import MessageList from "./MessageList";
 import Hide from "./Hide";
+import ThemeSwitcher from "./ThemeSwitcher";
 import PdfPreviewModal from "./PdfPreviewModal";
 import ShareLinkModal from "./ShareLinkModal";
 import { ToastContainer } from "./Toast";
@@ -314,29 +315,31 @@ export default function Chat({
   const onlineCount = Array.isArray(users) ? users.length : 0;
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden p-2 sm:p-3 lg:p-4">
+    <div className="flex h-full w-full flex-col overflow-hidden p-2 sm:p-3 lg:p-3.5">
       {/* MOBILE COMPACT TOP BAR (< 1024px) */}
-      <div className="mb-2 shrink-0 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2 shadow-sm lg:hidden">
+      <div className="mb-2 shrink-0 rounded-xl border border-slate-200/80 dark:border-[#383838] bg-white/90 dark:bg-[#171717] px-3 py-2 shadow-sm dark:shadow-none lg:hidden">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={onLeave}
-              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700"
+              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-[#2F2F2F] dark:border dark:border-[#383838] px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-[#ECECEC]"
             >
               <FiArrowLeft className="h-3.5 w-3.5" />
               Leave
             </button>
-            <span className="truncate text-xs font-bold text-slate-900">
-              Room: <span className="text-indigo-600">{room}</span>
+            <span className="truncate text-xs font-semibold text-slate-900 dark:text-[#ECECEC]">
+              Room:{" "}
+              <span className="text-indigo-600 dark:text-[#10A37F]">{room}</span>
             </span>
           </div>
 
           <div className="flex items-center gap-1.5">
+            <ThemeSwitcher compact />
             <button
               type="button"
               onClick={() => setShareOpen(true)}
-              className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-bold text-white"
+              className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 dark:bg-[#10A37F] px-2.5 py-1 text-xs font-medium text-white"
             >
               <FiShare2 className="h-3 w-3" />
               Share
@@ -344,7 +347,7 @@ export default function Chat({
             <button
               type="button"
               onClick={() => setMobileControlsOpen((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-[#383838] bg-slate-50 dark:bg-[#2F2F2F] px-2 py-1 text-xs font-medium text-slate-700 dark:text-[#ECECEC]"
               aria-label="Toggle room controls"
             >
               <FiSliders className="h-3.5 w-3.5" />
@@ -353,25 +356,25 @@ export default function Chat({
         </div>
 
         {mobileControlsOpen && (
-          <div className="mt-2.5 space-y-2 border-t border-slate-100 pt-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
-              <span className="inline-flex items-center gap-1 font-semibold">
-                <FiClock className="h-3 w-3 text-indigo-500" />
+          <div className="mt-2.5 space-y-2 border-t border-slate-100 dark:border-[#383838] pt-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-[#A0A0A0]">
+              <span className="inline-flex items-center gap-1 font-medium">
+                <FiClock className="h-3 w-3 text-indigo-500 dark:text-[#10A37F]" />
                 {expiryBadge}
               </span>
-              <span className="inline-flex items-center gap-1 font-bold">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span className="inline-flex items-center gap-1 font-medium">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-[#10A37F]" />
                 {onlineCount} ONLINE
               </span>
             </div>
             <div className="relative">
-              <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+              <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 dark:text-[#A0A0A0]" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search messages, code, or files..."
-                className="w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 py-1.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 dark:border-[#383838] bg-white dark:bg-[#2F2F2F] pl-8 pr-2.5 py-1.5 text-xs text-slate-800 dark:text-[#ECECEC] dark:placeholder-[#A0A0A0] focus:border-indigo-500 dark:focus:border-[#10A37F] focus:outline-none"
               />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -381,10 +384,10 @@ export default function Chat({
                     key={f.id}
                     type="button"
                     onClick={() => setFilter(f.id)}
-                    className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                    className={`rounded-lg px-2 py-1 text-[11px] font-medium ${
                       filter === f.id
-                        ? "bg-indigo-600 text-white"
-                        : "bg-slate-100 text-slate-600"
+                        ? "bg-indigo-600 dark:bg-[#10A37F] text-white"
+                        : "bg-slate-100 dark:bg-[#2F2F2F] text-slate-600 dark:text-[#A0A0A0]"
                     }`}
                   >
                     {f.label}
@@ -399,11 +402,11 @@ export default function Chat({
 
       {/* DESKTOP TWO-COLUMN FULL-VIEWPORT WORKSPACE */}
       <div className="mx-auto flex w-full max-w-7xl min-h-0 flex-1 flex-col lg:grid lg:grid-cols-12 lg:gap-4">
-        {/* LEFT COLUMN (~65% -> 8/12): ZERO HEADERS, 100% VERTICAL CHAT + COMPACT COMPOSER */}
-        <section className="lg:col-span-8 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xl shadow-slate-200/40">
+        {/* LEFT COLUMN (~65% -> 8/12): ZERO HEADERS, FULL-HEIGHT CHAT + ROUNDED COMPOSER */}
+        <section className="lg:col-span-8 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200/90 dark:border-[#383838] bg-white dark:bg-[#181818] shadow-xl shadow-slate-200/40 dark:shadow-none">
           {banner && (
             <div
-              className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-center text-xs text-amber-900"
+              className="shrink-0 border-b border-amber-200 dark:border-[#383838] bg-amber-50 dark:bg-[#171717] px-3 py-1.5 text-center text-xs text-amber-900 dark:text-amber-300"
               role="status"
             >
               {banner}
@@ -411,30 +414,32 @@ export default function Chat({
           )}
 
           {connection === "reconnecting" && (
-            <div className="shrink-0 border-b border-sky-200 bg-sky-50 px-3 py-1.5 text-center text-xs text-sky-900 animate-pulse">
+            <div className="shrink-0 border-b border-sky-200 dark:border-[#383838] bg-sky-50 dark:bg-[#171717] px-3 py-1.5 text-center text-xs text-sky-900 dark:text-[#A0A0A0] animate-pulse">
               Connection lost — reconnecting…
             </div>
           )}
 
           {connection === "disconnected" && (
-            <div className="shrink-0 border-b border-rose-200 bg-rose-50 px-3 py-1.5 text-center text-xs text-rose-900 animate-pulse">
+            <div className="shrink-0 border-b border-rose-200 dark:border-[#383838] bg-rose-50 dark:bg-[#171717] px-3 py-1.5 text-center text-xs text-rose-900 dark:text-rose-400 animate-pulse">
               Offline. Check server connection.
             </div>
           )}
 
           {pinnedMessages.length > 0 && (
-            <div className="shrink-0 border-b border-indigo-100 bg-indigo-50/70 px-3 py-1.5 flex items-center gap-2 text-xs text-indigo-900">
-              <FiBookmark className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
-              <span className="font-bold shrink-0">
+            <div className="shrink-0 border-b border-indigo-100 dark:border-[#383838] bg-indigo-50/70 dark:bg-[#171717] px-4 py-2 flex items-center gap-2 text-xs text-indigo-900 dark:text-[#ECECEC]">
+              <FiBookmark className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-[#10A37F]" />
+              <span className="font-medium shrink-0">
                 {pinnedMessages.length} Pinned:
               </span>
-              <span className="truncate">{pinnedMessages[0].message}</span>
+              <span className="truncate dark:text-[#A0A0A0]">
+                {pinnedMessages[0].message}
+              </span>
             </div>
           )}
 
           {/* Message Feed starts at the very top edge */}
-          <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50/40">
-            <div className="mx-auto max-w-3xl px-2 py-2.5 sm:px-4">
+          <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50/40 dark:bg-[#181818]">
+            <div className="mx-auto max-w-3xl px-3 py-3 sm:px-5">
               <MessageList
                 messages={filteredMessages}
                 feedback={feedback}
@@ -447,47 +452,58 @@ export default function Chat({
             </div>
           </div>
 
-          {/* Sleek, compact composer pinned at bottom (no footer text) */}
-          <div className="shrink-0 border-t border-slate-200/80 bg-white p-2 sm:p-2.5">
-            <ChatInput
-              sendMessage={sendMessage}
-              sendFeedback={sendFeedback}
-              name={name}
-              room={room}
-              apiBase={API_BASE}
-              disabled={!socket.connected}
-              onNotify={showToast}
-            />
+          {/* Clean rounded composer pinned at bottom */}
+          <div className="shrink-0 bg-white dark:bg-[#181818] px-3 pb-3 pt-1.5 sm:px-5">
+            <div className="mx-auto max-w-3xl">
+              <ChatInput
+                sendMessage={sendMessage}
+                sendFeedback={sendFeedback}
+                name={name}
+                room={room}
+                apiBase={API_BASE}
+                disabled={!socket.connected}
+                onNotify={showToast}
+              />
+            </div>
           </div>
         </section>
 
         {/* RIGHT COLUMN (~35% -> 4/12): ALL HEADERS, ROOM CONTROLS & STUDENT LAB HUB */}
-        <aside className="hidden lg:flex lg:col-span-4 h-full min-h-0 flex-col gap-3.5 overflow-y-auto pr-0.5">
-          {/* 1. Top Brand & Utility Header */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-3.5 shadow-sm">
+        <aside className="hidden lg:flex lg:col-span-4 h-full min-h-0 flex-col gap-3 overflow-y-auto pr-0.5">
+          {/* 1. Top Brand, Theme Switcher & Utility Header */}
+          <div className="rounded-2xl border border-slate-200/80 dark:border-[#383838] bg-white/95 dark:bg-[#171717] p-3.5 shadow-sm dark:shadow-none space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 text-xs font-black text-white shadow-sm">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-tr from-indigo-600 to-violet-600 dark:bg-none dark:bg-[#2F2F2F] dark:border dark:border-[#383838] text-xs font-semibold text-white dark:text-[#10A37F]">
                   CR
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-slate-900">ChatRooms</p>
-                  <span className="inline-block rounded-full bg-indigo-50 border border-indigo-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-indigo-600">
-                    LAB EDITION
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-[#ECECEC]">
+                    ChatRooms
+                  </p>
+                  <span className="inline-block rounded-full bg-indigo-50 dark:bg-[#2F2F2F] border border-indigo-100 dark:border-[#383838] px-2 py-0.5 text-[9px] font-medium uppercase tracking-wider text-indigo-600 dark:text-[#10A37F]">
+                    Lab Edition
                   </span>
                 </div>
               </div>
+              <ThemeSwitcher compact />
+            </div>
+
+            <div className="flex items-center justify-between border-t border-slate-100 dark:border-[#383838] pt-2.5">
+              <span className="text-[11px] text-slate-500 dark:text-[#A0A0A0]">
+                Quick Cover
+              </span>
               <Hide compact />
             </div>
           </div>
 
           {/* 2. Active Room Control Card + Search & Filter */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-sm space-y-3">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-[#383838] bg-white/95 dark:bg-[#171717] p-4 shadow-sm dark:shadow-none space-y-3">
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={onLeave}
-                className="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-slate-950 transition-colors font-semibold bg-slate-100 hover:bg-slate-200/70 border border-slate-200/70 px-2.5 py-1.5 rounded-lg"
+                className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-[#ECECEC] hover:text-slate-950 transition-colors font-medium bg-slate-100 dark:bg-[#2F2F2F] hover:bg-slate-200/70 dark:hover:bg-[#3A3A3A] border border-slate-200/70 dark:border-[#383838] px-2.5 py-1.5 rounded-lg"
               >
                 <FiArrowLeft className="h-3.5 w-3.5" />
                 Leave
@@ -499,29 +515,32 @@ export default function Chat({
                   onClick={() => setShowUsers((v) => !v)}
                   onMouseEnter={() => setShowUsers(true)}
                   onMouseLeave={() => setShowUsers(false)}
-                  className="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-full border border-slate-200/70 transition-colors"
+                  className="flex items-center gap-1.5 bg-slate-100 dark:bg-[#2F2F2F] hover:bg-slate-200 dark:hover:bg-[#3A3A3A] px-2.5 py-1 rounded-full border border-slate-200/70 dark:border-[#383838] transition-colors"
                 >
-                  <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-                  <FiUsers className="h-3 w-3 text-slate-500" />
-                  <span className="text-[10px] text-slate-700 font-bold">
-                    <span className="text-indigo-600">{onlineCount}</span> ONLINE
+                  <span className="w-1.5 h-1.5 bg-emerald-500 dark:bg-[#10A37F] rounded-full animate-pulse" />
+                  <FiUsers className="h-3 w-3 text-slate-500 dark:text-[#A0A0A0]" />
+                  <span className="text-[10px] text-slate-700 dark:text-[#ECECEC] font-medium">
+                    <span className="text-indigo-600 dark:text-[#10A37F] font-semibold">
+                      {onlineCount}
+                    </span>{" "}
+                    ONLINE
                   </span>
                 </button>
 
                 {showUsers && onlineCount > 0 && (
-                  <div className="absolute right-0 top-full mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-xl py-2 z-50">
-                    <div className="px-3 py-1 border-b border-slate-100 text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                  <div className="absolute right-0 top-full mt-1.5 w-48 bg-white dark:bg-[#2F2F2F] border border-slate-200 dark:border-[#383838] rounded-xl shadow-xl py-2 z-50">
+                    <div className="px-3 py-1 border-b border-slate-100 dark:border-[#383838] text-[9px] font-semibold uppercase tracking-wider text-slate-400 dark:text-[#A0A0A0]">
                       Active Members
                     </div>
                     <ul className="max-h-36 overflow-y-auto mt-1">
                       {users.map((u, i) => (
                         <li
                           key={u.tabId || i}
-                          className="px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                          className="px-3 py-1.5 text-xs text-slate-700 dark:text-[#ECECEC] hover:bg-slate-50 dark:hover:bg-[#3A3A3A] flex items-center gap-2"
                         >
-                          <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full" />
+                          <span className="w-1.5 h-1.5 bg-emerald-400 dark:bg-[#10A37F] rounded-full" />
                           <span className="truncate">{u.name}</span>
-                          <span className="text-[9px] text-slate-400 ml-auto">
+                          <span className="text-[9px] text-slate-400 dark:text-[#A0A0A0] ml-auto">
                             #{u.tabId}
                           </span>
                         </li>
@@ -532,19 +551,22 @@ export default function Chat({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200/70 px-3 py-2">
-              <div className="text-sm font-bold text-slate-900">
-                Room: <span className="text-indigo-600 font-extrabold">{room}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-[#2F2F2F] border border-slate-200/70 dark:border-[#383838] px-3 py-2">
+              <div className="text-sm font-medium text-slate-900 dark:text-[#ECECEC]">
+                Room:{" "}
+                <span className="text-indigo-600 dark:text-[#10A37F] font-semibold font-mono">
+                  {room}
+                </span>
               </div>
               <span
-                className="inline-flex items-center gap-1 rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600"
+                className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#383838] px-2.5 py-0.5 text-[10px] font-medium text-slate-600 dark:text-[#A0A0A0]"
                 title={
                   roomMeta.expiresAt
                     ? `Expires ${new Date(roomMeta.expiresAt).toLocaleString()}`
                     : expiryBadge
                 }
               >
-                <FiClock className="h-2.5 w-2.5 text-indigo-500" />
+                <FiClock className="h-2.5 w-2.5 text-indigo-500 dark:text-[#10A37F]" />
                 {expiryBadge}
               </span>
             </div>
@@ -553,7 +575,7 @@ export default function Chat({
               <button
                 type="button"
                 onClick={() => setShareOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 transition"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 dark:bg-[#10A37F] px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 dark:hover:bg-[#0D8A6B] transition-colors"
               >
                 <FiShare2 className="h-3.5 w-3.5" />
                 Share Link
@@ -561,22 +583,22 @@ export default function Chat({
               <button
                 type="button"
                 onClick={() => setShareOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100/70 transition"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200 dark:border-[#383838] bg-indigo-50/70 dark:bg-[#2F2F2F] px-3 py-2 text-xs font-medium text-indigo-700 dark:text-[#ECECEC] hover:bg-indigo-100/70 dark:hover:bg-[#3A3A3A] transition-colors"
               >
                 Manage Links
               </button>
             </div>
 
             {/* Compact Search & Filter */}
-            <div className="space-y-2 border-t border-slate-100 pt-2.5">
+            <div className="space-y-2 border-t border-slate-100 dark:border-[#383838] pt-2.5">
               <div className="relative">
-                <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                <FiSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 dark:text-[#A0A0A0]" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search messages, code, or files..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-8 pr-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-[#383838] bg-slate-50/60 dark:bg-[#2F2F2F] pl-8 pr-2.5 py-1.5 text-xs text-slate-800 dark:text-[#ECECEC] placeholder-slate-400 dark:placeholder-[#A0A0A0] focus:bg-white dark:focus:bg-[#2F2F2F] focus:border-indigo-500 dark:focus:border-[#10A37F] focus:outline-none"
                 />
               </div>
               <div className="flex flex-wrap items-center gap-1">
@@ -585,10 +607,10 @@ export default function Chat({
                     key={f.id}
                     type="button"
                     onClick={() => setFilter(f.id)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
                       filter === f.id
-                        ? "bg-indigo-600 text-white"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                        ? "bg-indigo-600 dark:bg-[#10A37F] text-white"
+                        : "bg-slate-100 dark:bg-[#2F2F2F] text-slate-600 dark:text-[#A0A0A0] hover:bg-slate-200/70 dark:hover:bg-[#3A3A3A] dark:hover:text-[#ECECEC]"
                     }`}
                   >
                     {f.label}
@@ -599,63 +621,69 @@ export default function Chat({
           </div>
 
           {/* 3. Student Lab Workspace Section */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-sm space-y-3">
-            <div className="rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 p-4 text-white shadow-sm">
-              <span className="inline-block rounded-full bg-white/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-[#383838] bg-white/95 dark:bg-[#171717] p-4 shadow-sm dark:shadow-none space-y-2.5">
+            <div className="rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 dark:bg-none dark:bg-[#2F2F2F] dark:border dark:border-[#383838] p-3.5 text-white dark:text-[#ECECEC]">
+              <span className="inline-block rounded-full bg-white/20 dark:bg-[#181818] dark:border dark:border-[#383838] px-2 py-0.5 text-[9px] font-medium uppercase tracking-wider dark:text-[#10A37F]">
                 Student Lab Hub
               </span>
-              <h3 className="mt-2 text-base font-extrabold tracking-tight">
+              <h3 className="mt-2 text-sm font-semibold tracking-tight">
                 Your Lab Workspace
               </h3>
-              <p className="mt-0.5 text-[11px] text-indigo-100 leading-relaxed">
+              <p className="mt-0.5 text-[11px] text-indigo-100 dark:text-[#A0A0A0] leading-relaxed">
                 Share notes, code snippets, and PDFs with your classmates.
               </p>
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-start gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
-                  <FiBookOpen className="h-4 w-4" />
+              <div className="flex items-start gap-2.5 rounded-xl border border-slate-200/70 dark:border-[#383838] bg-slate-50/70 dark:bg-[#2F2F2F] p-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-100 dark:bg-[#181818] text-indigo-600 dark:text-[#10A37F]">
+                  <FiBookOpen className="h-3.5 w-3.5" />
                 </span>
                 <div>
-                  <h4 className="text-xs font-bold text-slate-900">Share Knowledge</h4>
-                  <p className="mt-0.5 text-[11px] text-slate-500 leading-snug">
+                  <h4 className="text-xs font-semibold text-slate-900 dark:text-[#ECECEC]">
+                    Share Knowledge
+                  </h4>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-[#A0A0A0] leading-snug">
                     Exchange useful lab materials, notes, and PDFs in real time.
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
-                  <FiZap className="h-4 w-4" />
+              <div className="flex items-start gap-2.5 rounded-xl border border-slate-200/70 dark:border-[#383838] bg-slate-50/70 dark:bg-[#2F2F2F] p-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 dark:bg-[#181818] text-emerald-600 dark:text-[#10A37F]">
+                  <FiZap className="h-3.5 w-3.5" />
                 </span>
                 <div>
-                  <h4 className="text-xs font-bold text-slate-900">Quick Access</h4>
-                  <p className="mt-0.5 text-[11px] text-slate-500 leading-snug">
+                  <h4 className="text-xs font-semibold text-slate-900 dark:text-[#ECECEC]">
+                    Quick Access
+                  </h4>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-[#A0A0A0] leading-snug">
                     Find and copy important code snippets and files easily on lab PCs.
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
-                  <FiFolder className="h-4 w-4" />
+              <div className="flex items-start gap-2.5 rounded-xl border border-slate-200/70 dark:border-[#383838] bg-slate-50/70 dark:bg-[#2F2F2F] p-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 dark:bg-[#181818] text-amber-600 dark:text-[#A0A0A0]">
+                  <FiFolder className="h-3.5 w-3.5" />
                 </span>
                 <div>
-                  <h4 className="text-xs font-bold text-slate-900">Stay Organized</h4>
-                  <p className="mt-0.5 text-[11px] text-slate-500 leading-snug">
+                  <h4 className="text-xs font-semibold text-slate-900 dark:text-[#ECECEC]">
+                    Stay Organized
+                  </h4>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-[#A0A0A0] leading-snug">
                     Pin key messages and filter by Code or PDFs to keep resources together.
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-900">
-                <FiCopy className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+            <div className="rounded-xl border border-indigo-100 dark:border-[#383838] bg-indigo-50/60 dark:bg-[#2F2F2F] p-3">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-900 dark:text-[#10A37F]">
+                <FiCopy className="h-3.5 w-3.5 text-indigo-600 dark:text-[#10A37F] shrink-0" />
                 <span>Helpful Lab Tip</span>
               </div>
-              <p className="mt-1 text-[11px] text-indigo-800/80 leading-relaxed">
+              <p className="mt-1 text-[11px] text-indigo-800/80 dark:text-[#A0A0A0] leading-relaxed">
                 Use <strong>Copy Code</strong> on any snippet to preserve exact indentation, or generate a temporary read-only link above.
               </p>
             </div>

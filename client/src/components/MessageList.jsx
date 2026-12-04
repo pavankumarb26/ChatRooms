@@ -84,23 +84,23 @@ function renderFormattedMessage(message, onCopyCode) {
       return (
         <div
           key={index}
-          className="my-2 overflow-hidden rounded-xl border border-slate-700 bg-slate-950 text-slate-100 font-mono text-xs text-left max-w-full shadow-inner"
+          className="my-2 overflow-hidden rounded-xl border border-slate-700 dark:border-[#383838] bg-slate-950 dark:bg-[#171717] text-slate-100 dark:text-[#ECECEC] font-mono text-[13px] text-left max-w-full"
         >
-          <div className="flex items-center justify-between bg-slate-900 px-3 py-1.5 text-[10px] text-slate-400 uppercase font-sans border-b border-slate-800 select-none">
-            <span className="font-semibold tracking-wider">{language || "code"}</span>
+          <div className="flex items-center justify-between bg-slate-900 dark:bg-[#2F2F2F] px-3.5 py-1.5 text-[11px] text-slate-400 dark:text-[#A0A0A0] font-sans border-b border-slate-800 dark:border-[#383838] select-none">
+            <span className="font-medium lowercase tracking-wide">{language || "code"}</span>
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onCopyCode(code);
               }}
-              className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-200 hover:bg-indigo-600 hover:text-white transition-colors"
+              className="inline-flex items-center gap-1 rounded-md bg-slate-800 dark:bg-[#181818] dark:border dark:border-[#383838] px-2 py-0.5 text-[11px] font-medium text-slate-200 dark:text-[#ECECEC] hover:bg-indigo-600 dark:hover:bg-[#10A37F] hover:text-white transition-colors"
             >
               <FiCopy className="h-3 w-3" />
-              Copy Code
+              Copy code
             </button>
           </div>
-          <pre className="whitespace-pre overflow-x-auto p-3 leading-relaxed">
+          <pre className="whitespace-pre overflow-x-auto p-3.5 leading-relaxed">
             <code>{code}</code>
           </pre>
         </div>
@@ -144,8 +144,8 @@ function CustomAudioPlayer({ src, isOwn }) {
     <div
       className={`flex items-center gap-3 p-2.5 rounded-xl border w-[220px] select-none ${
         isOwn
-          ? "bg-white/95 text-slate-800 border-indigo-100 shadow-sm"
-          : "bg-slate-100 text-slate-800 border-slate-200"
+          ? "bg-white/95 text-slate-800 border-indigo-100 shadow-sm dark:bg-[#0D1117] dark:text-[#E6EDF3] dark:border-[#30363D]"
+          : "bg-slate-100 text-slate-800 border-slate-200 dark:bg-[#0D1117] dark:text-[#E6EDF3] dark:border-[#30363D]"
       }`}
     >
       <audio
@@ -250,11 +250,13 @@ const MessageList = forwardRef(
     if (!messages || messages.length === 0) {
       return (
         <div className="flex flex-col items-center justify-center py-16 text-center px-4">
-          <div className="h-12 w-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+          <div className="h-12 w-12 rounded-2xl bg-slate-100 dark:bg-[#161B22] dark:border dark:border-[#30363D] text-slate-400 dark:text-[#8B949E] flex items-center justify-center mb-3">
             <FiFileText className="h-6 w-6" />
           </div>
-          <p className="text-sm font-semibold text-slate-700">No items to display yet</p>
-          <p className="text-xs text-slate-400 mt-1 max-w-xs">
+          <p className="text-sm font-semibold text-slate-700 dark:text-[#E6EDF3]">
+            No items to display yet
+          </p>
+          <p className="text-xs text-slate-400 dark:text-[#8B949E] mt-1 max-w-xs">
             {readOnly
               ? "No messages, code snippets, or files match your current filter."
               : "Share notes, paste code with ```backticks```, or upload a PDF."}
@@ -320,24 +322,26 @@ const MessageList = forwardRef(
                 <div className={`flex flex-col gap-1 min-w-0 ${isOwn ? "items-end" : "items-start"}`}>
                   <div className="flex flex-wrap items-center gap-1.5 px-1">
                     {!isOwn && (
-                      <span className="text-xs font-bold text-slate-800">{msg.name}</span>
+                      <span className="text-xs font-semibold text-slate-800 dark:text-[#ECECEC]">
+                        {msg.name}
+                      </span>
                     )}
                     {msg.isPinned && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 dark:bg-[#10A37F]/15 border border-indigo-200 dark:border-[#10A37F]/40 px-2 py-0.5 text-[10px] font-medium text-indigo-700 dark:text-[#10A37F]">
                         <FiBookmark className="h-2.5 w-2.5" />
                         Pinned
                       </span>
                     )}
-                    <span className="text-[10px] font-medium text-slate-400 select-none">
+                    <span className="text-[10px] font-normal text-slate-400 dark:text-[#A0A0A0] select-none">
                       {formatMessageTime(messageTimestamp(msg))}
                     </span>
                   </div>
 
                   <div
-                    className={`rounded-2xl p-3.5 text-sm break-words text-left shadow-sm transition-all ${
+                    className={`rounded-2xl px-4 py-2.5 text-[14.5px] leading-relaxed break-words text-left shadow-sm dark:shadow-none transition-colors ${
                       isOwn
-                        ? "rounded-tr-none bg-gradient-to-tr from-indigo-600 to-violet-600 text-white border border-indigo-600/30"
-                        : "rounded-tl-none bg-white text-slate-800 border border-slate-200/90"
+                        ? "rounded-tr-sm bg-gradient-to-tr from-indigo-600 to-violet-600 text-white border border-indigo-600/30 dark:bg-none dark:bg-[#2F2F2F] dark:text-[#ECECEC] dark:border-[#383838]"
+                        : "rounded-tl-sm bg-white text-slate-800 border border-slate-200/90 dark:bg-[#171717] dark:text-[#ECECEC] dark:border-[#383838]"
                     }`}
                   >
                     {isImage && (
@@ -345,14 +349,14 @@ const MessageList = forwardRef(
                         <img
                           src={previewUrl}
                           alt={fileName}
-                          className="rounded-lg max-h-64 w-full object-contain border border-slate-200/40 bg-slate-900/5"
+                          className="rounded-lg max-h-64 w-full object-contain border border-slate-200/40 dark:border-[#383838] bg-slate-900/5"
                           loading="lazy"
                         />
                       </div>
                     )}
 
                     {!isFile && (
-                      <div className="whitespace-pre-wrap leading-relaxed font-medium">
+                      <div className="whitespace-pre-wrap leading-relaxed font-normal">
                         {renderFormattedMessage(msg.message, (code) =>
                           handleCopy(code, null, "Code copied with indentation")
                         )}
@@ -376,25 +380,27 @@ const MessageList = forwardRef(
                           <div
                             className={`flex flex-col gap-2 rounded-xl border p-3 ${
                               isOwn
-                                ? "border-white/20 bg-white/10"
-                                : "border-slate-200 bg-slate-50"
+                                ? "border-white/20 bg-white/10 dark:border-[#383838] dark:bg-[#181818]"
+                                : "border-slate-200 bg-slate-50 dark:border-[#383838] dark:bg-[#181818]"
                             }`}
                           >
                             <div className="flex items-center gap-2.5">
                               <span
                                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
                                   isOwn
-                                    ? "bg-white/20 text-white"
-                                    : "bg-rose-100 text-rose-600"
+                                    ? "bg-white/20 text-white dark:bg-[#2F2F2F] dark:text-[#10A37F]"
+                                    : "bg-rose-100 text-rose-600 dark:bg-[#2F2F2F] dark:text-[#10A37F]"
                                 }`}
                               >
                                 <FiFileText className="h-4 w-4" />
                               </span>
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-xs font-bold">{fileName}</p>
+                                <p className="truncate text-xs font-semibold">{fileName}</p>
                                 <p
                                   className={`text-[10px] ${
-                                    isOwn ? "text-indigo-100" : "text-slate-500"
+                                    isOwn
+                                      ? "text-indigo-100 dark:text-[#A0A0A0]"
+                                      : "text-slate-500 dark:text-[#A0A0A0]"
                                   }`}
                                 >
                                   {isPdf ? "PDF Document" : "Attachment"}
@@ -410,10 +416,10 @@ const MessageList = forwardRef(
                                   onClick={() =>
                                     onPreviewPdf({ fileName, previewUrl, downloadUrl })
                                   }
-                                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
                                     isOwn
-                                      ? "bg-white text-indigo-700 hover:bg-indigo-50"
-                                      : "bg-indigo-600 text-white hover:bg-indigo-700"
+                                      ? "bg-white text-indigo-700 hover:bg-indigo-50 dark:bg-[#10A37F] dark:text-white dark:hover:bg-[#0D8A6B]"
+                                      : "bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-[#10A37F] dark:hover:bg-[#0D8A6B]"
                                   }`}
                                 >
                                   <FiEye className="h-3 w-3" />
@@ -423,10 +429,10 @@ const MessageList = forwardRef(
                               <a
                                 href={downloadUrl}
                                 download={fileName}
-                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
                                   isOwn
-                                    ? "bg-white/20 text-white hover:bg-white/30"
-                                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                                    ? "bg-white/20 text-white hover:bg-white/30 dark:bg-[#2F2F2F] dark:border dark:border-[#383838] dark:text-[#ECECEC] dark:hover:bg-[#3A3A3A]"
+                                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-[#383838] dark:bg-[#2F2F2F] dark:text-[#ECECEC] dark:hover:bg-[#3A3A3A]"
                                 }`}
                               >
                                 <FiDownload className="h-3 w-3" />
@@ -437,10 +443,10 @@ const MessageList = forwardRef(
                                 onClick={() =>
                                   handleCopy(downloadUrl, `pdf-${key}`, "PDF link copied")
                                 }
-                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
                                   isOwn
-                                    ? "bg-white/20 text-white hover:bg-white/30"
-                                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                                    ? "bg-white/20 text-white hover:bg-white/30 dark:bg-[#2F2F2F] dark:border dark:border-[#383838] dark:text-[#ECECEC] dark:hover:bg-[#3A3A3A]"
+                                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-[#383838] dark:bg-[#2F2F2F] dark:text-[#ECECEC] dark:hover:bg-[#3A3A3A]"
                                 }`}
                               >
                                 <FiLink className="h-3 w-3" />
@@ -475,10 +481,10 @@ const MessageList = forwardRef(
                     <button
                       type="button"
                       onClick={() => handleCopy(copyPayload, key, copyLabel)}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 transition"
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:text-[#8B949E] hover:bg-slate-200/70 dark:hover:bg-[#21262D] hover:text-slate-800 dark:hover:text-[#E6EDF3] transition"
                     >
                       {copiedId === key ? (
-                        <FiCheck className="h-3 w-3 text-emerald-600" />
+                        <FiCheck className="h-3 w-3 text-emerald-600 dark:text-[#3FB950]" />
                       ) : (
                         <FiCopy className="h-3 w-3" />
                       )}
@@ -491,8 +497,8 @@ const MessageList = forwardRef(
                         onClick={() => onTogglePin(msg._id)}
                         className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
                           msg.isPinned
-                            ? "text-indigo-700 bg-indigo-50 hover:bg-indigo-100"
-                            : "text-slate-500 hover:bg-slate-200/70 hover:text-slate-800"
+                            ? "text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:text-[#3FB950] dark:bg-[#3FB950]/15 dark:hover:bg-[#3FB950]/25"
+                            : "text-slate-500 dark:text-[#8B949E] hover:bg-slate-200/70 dark:hover:bg-[#21262D] hover:text-slate-800 dark:hover:text-[#E6EDF3]"
                         }`}
                       >
                         <FiBookmark className="h-3 w-3" />
@@ -504,7 +510,7 @@ const MessageList = forwardRef(
                       <button
                         type="button"
                         onClick={() => onDeleteMessage(msg._id)}
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-rose-500 hover:bg-rose-50 hover:text-rose-700 transition"
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-rose-500 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 transition"
                       >
                         <FiTrash2 className="h-3 w-3" />
                         Delete
@@ -520,10 +526,10 @@ const MessageList = forwardRef(
         {feedback && (
           <li className="flex justify-start px-2 py-1 animate-pulse">
             <div className="flex gap-2 items-center">
-              <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-slate-200 text-slate-600">
+              <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-slate-200 dark:bg-[#21262D] text-slate-600 dark:text-[#8B949E]">
                 💬
               </div>
-              <div className="px-3 py-2 rounded-2xl bg-white text-slate-600 border border-slate-200 shadow-sm text-xs font-medium">
+              <div className="px-3 py-2 rounded-2xl bg-white dark:bg-[#161B22] text-slate-600 dark:text-[#8B949E] border border-slate-200 dark:border-[#30363D] shadow-sm dark:shadow-none text-xs font-medium">
                 {feedback}
               </div>
             </div>

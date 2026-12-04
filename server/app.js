@@ -504,6 +504,7 @@ app.get("/api/share/:code/files/:documentId", shareAccessLimiter, async (req, re
 
 const server = require("http").createServer(app);
 const io = require("socket.io")(server, {
+  path: "/socket.io",
   cors: {
     origin: [...allowedOrigins],
     methods: ["GET", "POST"],
