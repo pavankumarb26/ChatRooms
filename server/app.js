@@ -23,6 +23,7 @@ const {
   validateFileContent,
   uploadBufferToCloudinary,
   deleteFromCloudinary,
+  fetchCloudinaryDocument,
 } = require("./services/cloudinaryService");
 const {
   safeDeleteDocument,
@@ -154,13 +155,12 @@ async function streamDocumentResponse(doc, req, res) {
   const safeName = String(doc.fileName || "file").replace(/["\r\n]/g, "_");
   const disposition = `${wantsDownload ? "attachment" : "inline"}; filename="${safeName}"`;
 
-  if (doc.storageProvider === "cloudinary" && doc.secureUrl) {
-    const upstream = await fetch(doc.secureUrl);
-    if (!upstream.ok) {
+  if (doc.storageProvider === "cloudinary" && (doc.secureUrl || doc.publicId)) {
+    const fetched = await fetchCloudinaryDocument(doc);
+    if (!fetched.ok) {
       return res.status(502).send("Failed to retrieve file from storage.");
     }
-    const arrayBuf = await upstream.arrayBuffer();
-    const buf = Buffer.from(arrayBuf);
+    const buf = fetched.buffer;
     res.set({
       "Content-Type": doc.mimeType || "application/octet-stream",
       "Content-Length": buf.length,

@@ -174,6 +174,58 @@ async function deleteFromCloudinary(publicId, resourceType = "raw") {
   }
 }
 
+async function fetchCloudinaryDocument(doc) {
+  const candidates = [];
+  if (doc?.secureUrl) candidates.push(doc.secureUrl);
+
+  if (configureCloudinary() && doc?.publicId) {
+    const resourceType = doc.resourceType || "raw";
+    const format = doc.cloudinaryFormat || "";
+    try {
+      candidates.push(
+        cloudinary.utils.private_download_url(doc.publicId, format, {
+          resource_type: resourceType,
+          type: "upload",
+          expires_at: Math.floor(Date.now() / 1000) + 300,
+        })
+      );
+    } catch {
+      /* ignore */
+    }
+    try {
+      candidates.push(
+        cloudinary.url(doc.publicId, {
+          resource_type: resourceType,
+          type: "upload",
+          sign_url: true,
+          secure: true,
+        })
+      );
+    } catch {
+      /* ignore */
+    }
+  }
+
+  let lastStatus = 502;
+  for (const url of candidates) {
+    try {
+      const upstream = await fetch(url);
+      if (upstream.ok) {
+        const arrayBuf = await upstream.arrayBuffer();
+        return { ok: true, buffer: Buffer.from(arrayBuf) };
+      }
+      lastStatus = upstream.status;
+      console.warn(
+        `[Cloudinary Fetch] ${upstream.status} ${upstream.statusText} for ${doc.publicId || doc.fileName}`
+      );
+    } catch (err) {
+      console.warn(`[Cloudinary Fetch] Network error:`, err.message);
+    }
+  }
+
+  return { ok: false, status: lastStatus };
+}
+
 module.exports = {
   MAX_FILE_SIZE_MB,
   MAX_FILE_SIZE_BYTES,
@@ -185,4 +237,5 @@ module.exports = {
   validateFileContent,
   uploadBufferToCloudinary,
   deleteFromCloudinary,
+  fetchCloudinaryDocument,
 };
