@@ -41,14 +41,14 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_FILE_SIZE_BYTES },
   fileFilter: (_req, file, cb) => {
-    const ok = /\.(pdf|png|jpe?g|gif|webp|webm|wav|mp3|ogg|m4a)$/i.test(
+    const ok = /\.(pdf|doc|docx|csv|txt|png|jpe?g|gif|webp|webm|wav|mp3|ogg|m4a)$/i.test(
       file.originalname || ""
     );
     if (ok) cb(null, true);
     else {
       cb(
         new Error(
-          "Only PDF files, permitted images (PNG, JPG, GIF, WebP), and audio notes are allowed."
+          "Only PDF, Word (.doc, .docx), CSV, TXT, permitted images (PNG, JPG, GIF, WebP), and audio notes are allowed."
         )
       );
     }
@@ -237,7 +237,7 @@ app.post("/api/upload", uploadLimiter, handleMulterUpload, async (req, res) => {
       title: req.file.originalname,
       fileName: req.file.originalname,
       fileSize: req.file.size,
-      mimeType: req.file.mimetype || "application/octet-stream",
+      mimeType: contentCheck.resolvedMimeType || req.file.mimetype || "application/octet-stream",
       uploadedBy: userName,
       status: "ready",
       uploadDate: new Date(),

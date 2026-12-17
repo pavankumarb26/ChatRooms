@@ -15,6 +15,25 @@ const ALLOWED_IMAGE_MIME = new Set([
 ]);
 
 const ALLOWED_PDF_MIME = new Set(["application/pdf"]);
+const ALLOWED_DOC_MIME = new Set(["application/msword"]);
+const ALLOWED_DOCX_MIME = new Set([
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+]);
+const ALLOWED_CSV_MIME = new Set([
+  "text/csv",
+  "application/csv",
+  "application/vnd.ms-excel",
+  "text/plain",
+]);
+const ALLOWED_TXT_MIME = new Set(["text/plain"]);
+
+const CANONICAL_MIME_BY_EXT = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  csv: "text/csv",
+  txt: "text/plain",
+};
 
 const ALLOWED_AUDIO_MIME = new Set([
   "audio/webm",
@@ -66,7 +85,93 @@ function validateFileContent(buffer, mimeType, fileName = "") {
         error: "Invalid PDF file: file signature does not match PDF format.",
       };
     }
-    return { valid: true, category: "pdf", resourceType: "raw" };
+    return {
+      valid: true,
+      category: "pdf",
+      resourceType: "raw",
+      resolvedMimeType: CANONICAL_MIME_BY_EXT.pdf,
+    };
+  }
+
+  // Word .doc validation: OLE2 Compound File Binary signature (D0 CF 11 E0 A1 B1 1A E1)
+  if (ext === "doc" || ALLOWED_DOC_MIME.has(mime)) {
+    const isOle2 =
+      buffer.length >= 8 &&
+      buffer[0] === 0xd0 &&
+      buffer[1] === 0xcf &&
+      buffer[2] === 0x11 &&
+      buffer[3] === 0xe0 &&
+      buffer[4] === 0xa1 &&
+      buffer[5] === 0xb1 &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0xe1;
+    if (!isOle2) {
+      return {
+        valid: false,
+        error: "Invalid DOC file: file signature does not match Word (.doc) format.",
+      };
+    }
+    return {
+      valid: true,
+      category: "document",
+      resourceType: "raw",
+      resolvedMimeType: CANONICAL_MIME_BY_EXT.doc,
+    };
+  }
+
+  // Word .docx validation: ZIP/OOXML signature (PK\x03\x04) + word/ or [Content_Types].xml
+  if (ext === "docx" || ALLOWED_DOCX_MIME.has(mime)) {
+    const isZip =
+      buffer.length >= 4 &&
+      buffer[0] === 0x50 &&
+      buffer[1] === 0x4b &&
+      buffer[2] === 0x03 &&
+      buffer[3] === 0x04;
+    const hasWordXml =
+      buffer.includes("word/") || buffer.includes("[Content_Types].xml");
+    if (!isZip || !hasWordXml) {
+      return {
+        valid: false,
+        error: "Invalid DOCX file: file content does not match Word (.docx) format.",
+      };
+    }
+    return {
+      valid: true,
+      category: "document",
+      resourceType: "raw",
+      resolvedMimeType: CANONICAL_MIME_BY_EXT.docx,
+    };
+  }
+
+  // CSV & TXT validation: plain text without NUL bytes or binary signatures
+  if (ext === "csv" || ext === "txt") {
+    const allowedMimes = ext === "csv" ? ALLOWED_CSV_MIME : ALLOWED_TXT_MIME;
+    if (mime && mime !== "application/octet-stream" && !allowedMimes.has(mime)) {
+      return {
+        valid: false,
+        error: `Invalid MIME type (${mime}) for .${ext} file.`,
+      };
+    }
+    const hasNullByte = buffer.includes(0x00);
+    const startsWithMz = buffer.length >= 2 && buffer[0] === 0x4d && buffer[1] === 0x5a;
+    const startsWithElf =
+      buffer.length >= 4 &&
+      buffer[0] === 0x7f &&
+      buffer[1] === 0x45 &&
+      buffer[2] === 0x4c &&
+      buffer[3] === 0x46;
+    if (hasNullByte || startsWithMz || startsWithElf) {
+      return {
+        valid: false,
+        error: `Invalid ${ext.toUpperCase()} file: binary content is not allowed.`,
+      };
+    }
+    return {
+      valid: true,
+      category: "document",
+      resourceType: "raw",
+      resolvedMimeType: CANONICAL_MIME_BY_EXT[ext],
+    };
   }
 
   // Image validation
@@ -118,7 +223,8 @@ function validateFileContent(buffer, mimeType, fileName = "") {
 
   return {
     valid: false,
-    error: "Unsupported file type. Only PDF and permitted images (PNG, JPG, GIF, WebP) are allowed.",
+    error:
+      "Unsupported file type. Only PDF, DOC, DOCX, CSV, TXT, and permitted images (PNG, JPG, GIF, WebP) are allowed.",
   };
 }
 

@@ -171,7 +171,7 @@ export default function ChatInput({
         ref={fileRef}
         type="file"
         id="chat-file"
-        accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.webm,.wav,.mp3,.ogg,.m4a"
+        accept=".pdf,.doc,.docx,.csv,.txt,.png,.jpg,.jpeg,.gif,.webp,.webm,.wav,.mp3,.ogg,.m4a"
         onChange={handleFileChange}
         disabled={uploading || disabled}
         className="hidden"

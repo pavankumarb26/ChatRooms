@@ -138,7 +138,7 @@ test("Share links: create, access, revoke, and independent expiration", async ()
   assert.equal(afterRevRes.status, 410);
 });
 
-test("Upload validation rejects spoofed PDF signature", async () => {
+test("Upload validation rejects spoofed PDF and unsupported .exe/.zip", async () => {
   const fd = new FormData();
   fd.append("room", activeRoomId);
   fd.append("userName", "Student");
@@ -155,6 +155,97 @@ test("Upload validation rejects spoofed PDF signature", async () => {
   assert.equal(res.status, 400);
   const data = await res.json();
   assert.match(data.error, /Invalid PDF/i);
+
+  for (const [filename, mime, content] of [
+    ["malware.exe", "application/x-msdownload", "MZ\x90\x00"],
+    ["archive.zip", "application/zip", "PK\x03\x04"],
+  ]) {
+    const badFd = new FormData();
+    badFd.append("room", activeRoomId);
+    badFd.append("userName", "Student");
+    badFd.append("file", new Blob([content], { type: mime }), filename);
+    const badRes = await fetch(`${baseUrl}/api/upload`, {
+      method: "POST",
+      body: badFd,
+    });
+    assert.equal(badRes.status, 400);
+  }
+});
+
+test("Uploads and downloads succeed for PDF, DOC, DOCX, CSV, and TXT", async () => {
+  const { safeDeleteDocument } = require("../services/roomCleanup");
+  const samples = [
+    {
+      fileName: "sample.pdf",
+      mimeType: "application/pdf",
+      bytes: Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n", "ascii"),
+    },
+    {
+      fileName: "sample.doc",
+      mimeType: "application/msword",
+      bytes: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0x00, 0x00]),
+    },
+    {
+      fileName: "sample.docx",
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      bytes: Buffer.concat([
+        Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+        Buffer.from("word/document.xml[Content_Types].xml", "ascii"),
+      ]),
+    },
+    {
+      fileName: "sample.csv",
+      mimeType: "text/csv",
+      bytes: Buffer.from("id,name\n1,Alice\n2,Bob\n", "utf8"),
+    },
+    {
+      fileName: "sample.txt",
+      mimeType: "text/plain",
+      bytes: Buffer.from("Experiment 1: Bubble Sort\n", "utf8"),
+    },
+  ];
+
+  const createdDocIds = [];
+  try {
+    for (const sample of samples) {
+      const fd = new FormData();
+      fd.append("room", activeRoomId);
+      fd.append("userName", "Student");
+      fd.append(
+        "file",
+        new Blob([sample.bytes], { type: sample.mimeType }),
+        sample.fileName
+      );
+
+      const uploadRes = await fetch(`${baseUrl}/api/upload`, {
+        method: "POST",
+        body: fd,
+      });
+      assert.equal(uploadRes.status, 200, `Upload failed for ${sample.fileName}`);
+      const uploadJson = await uploadRes.json();
+      assert.equal(uploadJson.ok, true);
+      assert.equal(uploadJson.document.fileName, sample.fileName);
+      assert.equal(uploadJson.document.mimeType, sample.mimeType);
+      createdDocIds.push(uploadJson.document._id);
+
+      const dlRes = await fetch(
+        `${baseUrl}/api/files/${uploadJson.document._id}?original=${encodeURIComponent(
+          sample.fileName
+        )}`
+      );
+      assert.equal(dlRes.status, 200, `Download failed for ${sample.fileName}`);
+      assert.match(dlRes.headers.get("content-type") || "", new RegExp(sample.mimeType.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+      assert.match(dlRes.headers.get("content-disposition") || "", /attachment/);
+      const dlBuf = Buffer.from(await dlRes.arrayBuffer());
+      assert.equal(dlBuf.length, sample.bytes.length);
+    }
+  } finally {
+    for (const id of createdDocIds) {
+      const doc = await Document.findById(id);
+      if (doc) await safeDeleteDocument(doc);
+      await Message.deleteMany({ documentId: id });
+    }
+  }
 });
 
 test("Socket.IO connects, creates/joins a 1-day room, and exchanges a real-time message", async () => {

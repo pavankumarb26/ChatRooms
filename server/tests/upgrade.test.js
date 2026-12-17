@@ -65,9 +65,47 @@ test("Room availability: isRoomExpired handles active, expired, permanent, and l
   assert.equal(isRoomExpired({ password: "legacy-room" }, now), false);
 });
 
-test("Cloudinary validation: accepts valid PDF and image signatures", () => {
+test("Cloudinary validation: accepts valid PDF, DOC, DOCX, CSV, TXT, and image signatures", () => {
   const pdfBuf = Buffer.from("%PDF-1.7\n%sample", "ascii");
-  assert.equal(validateFileContent(pdfBuf, "application/pdf", "lab.pdf").valid, true);
+  const pdfRes = validateFileContent(pdfBuf, "application/pdf", "sample.pdf");
+  assert.equal(pdfRes.valid, true);
+  assert.equal(pdfRes.resolvedMimeType, "application/pdf");
+
+  const docBuf = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0x00]);
+  const docRes = validateFileContent(docBuf, "application/msword", "sample.doc");
+  assert.equal(docRes.valid, true);
+  assert.equal(docRes.resolvedMimeType, "application/msword");
+
+  const docxBuf = Buffer.concat([
+    Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+    Buffer.from("word/document.xml[Content_Types].xml", "ascii"),
+  ]);
+  const docxRes = validateFileContent(
+    docxBuf,
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "sample.docx"
+  );
+  assert.equal(docxRes.valid, true);
+  assert.equal(
+    docxRes.resolvedMimeType,
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  );
+
+  const csvRes = validateFileContent(
+    Buffer.from("name,score\nAlice,95\n", "utf8"),
+    "text/csv",
+    "sample.csv"
+  );
+  assert.equal(csvRes.valid, true);
+  assert.equal(csvRes.resolvedMimeType, "text/csv");
+
+  const txtRes = validateFileContent(
+    Buffer.from("Lab notes line 1\nLab notes line 2\n", "utf8"),
+    "text/plain",
+    "sample.txt"
+  );
+  assert.equal(txtRes.valid, true);
+  assert.equal(txtRes.resolvedMimeType, "text/plain");
 
   const pngBuf = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
   assert.equal(validateFileContent(pngBuf, "image/png", "shot.png").valid, true);
@@ -82,15 +120,38 @@ test("Cloudinary validation: accepts valid PDF and image signatures", () => {
   assert.equal(validateFileContent(webpBuf, "image/webp", "pic.webp").valid, true);
 });
 
-test("Cloudinary validation: rejects spoofed or unsupported files", () => {
+test("Cloudinary validation: rejects spoofed or unsupported files (.exe, .zip, fake .doc/.docx/.txt)", () => {
   const fakePdf = Buffer.from("MZ\x90\x00not a pdf", "ascii");
   assert.equal(validateFileContent(fakePdf, "application/pdf", "evil.pdf").valid, false);
+
+  const fakeDoc = Buffer.from("plain text pretending to be doc", "ascii");
+  assert.equal(validateFileContent(fakeDoc, "application/msword", "fake.doc").valid, false);
+
+  const plainZipAsDocx = Buffer.concat([
+    Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+    Buffer.from("random.bin", "ascii"),
+  ]);
+  assert.equal(
+    validateFileContent(
+      plainZipAsDocx,
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "fake.docx"
+    ).valid,
+    false
+  );
+
+  const binaryAsTxt = Buffer.from([0x4d, 0x5a, 0x90, 0x00, 0x03]);
+  assert.equal(validateFileContent(binaryAsTxt, "text/plain", "evil.txt").valid, false);
 
   const fakePng = Buffer.from("<html>not an image</html>", "ascii");
   assert.equal(validateFileContent(fakePng, "image/png", "fake.png").valid, false);
 
   assert.equal(
     validateFileContent(Buffer.from("hello"), "application/x-msdownload", "app.exe").valid,
+    false
+  );
+  assert.equal(
+    validateFileContent(Buffer.from([0x50, 0x4b, 0x03, 0x04]), "application/zip", "archive.zip").valid,
     false
   );
   assert.equal(validateFileContent(Buffer.alloc(0), "application/pdf", "empty.pdf").valid, false);

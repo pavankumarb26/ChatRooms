@@ -282,10 +282,32 @@ const MessageList = forwardRef(
           const isPdf =
             isFile &&
             (mimeType === "application/pdf" || /\.pdf$/i.test(fileName));
+          const isDoc =
+            isFile &&
+            (mimeType === "application/msword" ||
+              mimeType ===
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+              /\.(doc|docx)$/i.test(fileName));
+          const isCsv =
+            isFile &&
+            (mimeType === "text/csv" || /\.csv$/i.test(fileName));
+          const isTxt =
+            isFile &&
+            (!isCsv && (mimeType === "text/plain" || /\.txt$/i.test(fileName)));
           const isAudio =
             isFile &&
             (mimeType.startsWith("audio/") ||
               /\.(webm|wav|mp3|ogg|m4a)$/i.test(fileName));
+
+          const fileTypeLabel = isPdf
+            ? "PDF Document"
+            : isDoc
+            ? "Word Document"
+            : isCsv
+            ? "CSV Spreadsheet"
+            : isTxt
+            ? "Text File"
+            : "Attachment";
 
           const { previewUrl, downloadUrl } = isFile
             ? getUrls(fileId, fileName)
@@ -403,7 +425,7 @@ const MessageList = forwardRef(
                                       : "text-slate-500 dark:text-[#A0A0A0]"
                                   }`}
                                 >
-                                  {isPdf ? "PDF Document" : "Attachment"}
+                                  {fileTypeLabel}
                                   {fileSize ? ` · ${formatFileSize(fileSize)}` : ""}
                                 </p>
                               </div>
@@ -425,6 +447,21 @@ const MessageList = forwardRef(
                                   <FiEye className="h-3 w-3" />
                                   Preview PDF
                                 </button>
+                              )}
+                              {!isPdf && (isDoc || isCsv || isTxt) && (
+                                <a
+                                  href={previewUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                                    isOwn
+                                      ? "bg-white/20 text-white hover:bg-white/30 dark:bg-[#2F2F2F] dark:border dark:border-[#383838] dark:text-[#ECECEC] dark:hover:bg-[#3A3A3A]"
+                                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-[#383838] dark:bg-[#2F2F2F] dark:text-[#ECECEC] dark:hover:bg-[#3A3A3A]"
+                                  }`}
+                                >
+                                  <FiEye className="h-3 w-3" />
+                                  Open
+                                </a>
                               )}
                               <a
                                 href={downloadUrl}
