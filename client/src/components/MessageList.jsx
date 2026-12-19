@@ -291,6 +291,13 @@ const MessageList = forwardRef(
           const isCsv =
             isFile &&
             (mimeType === "text/csv" || /\.csv$/i.test(fileName));
+          const isExcel =
+            isFile &&
+            !isCsv &&
+            (mimeType === "application/vnd.ms-excel" ||
+              mimeType ===
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+              /\.(xls|xlsx)$/i.test(fileName));
           const isTxt =
             isFile &&
             (!isCsv && (mimeType === "text/plain" || /\.txt$/i.test(fileName)));
@@ -303,6 +310,8 @@ const MessageList = forwardRef(
             ? "PDF Document"
             : isDoc
             ? "Word Document"
+            : isExcel
+            ? "Excel Spreadsheet"
             : isCsv
             ? "CSV Spreadsheet"
             : isTxt
@@ -448,7 +457,7 @@ const MessageList = forwardRef(
                                   Preview PDF
                                 </button>
                               )}
-                              {!isPdf && (isDoc || isCsv || isTxt) && (
+                              {!isPdf && (isDoc || isExcel || isCsv || isTxt) && (
                                 <a
                                   href={previewUrl}
                                   target="_blank"

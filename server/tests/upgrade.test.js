@@ -76,6 +76,14 @@ test("Cloudinary validation: accepts valid PDF, DOC, DOCX, CSV, TXT, and image s
   assert.equal(docRes.valid, true);
   assert.equal(docRes.resolvedMimeType, "application/msword");
 
+  const rtfDocRes = validateFileContent(
+    Buffer.from("{\\rtf1\\ansi Hello}", "ascii"),
+    "application/msword",
+    "notes.doc"
+  );
+  assert.equal(rtfDocRes.valid, true);
+  assert.equal(rtfDocRes.resolvedMimeType, "application/msword");
+
   const docxBuf = Buffer.concat([
     Buffer.from([0x50, 0x4b, 0x03, 0x04]),
     Buffer.from("word/document.xml[Content_Types].xml", "ascii"),
@@ -91,6 +99,25 @@ test("Cloudinary validation: accepts valid PDF, DOC, DOCX, CSV, TXT, and image s
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   );
 
+  const xlsRes = validateFileContent(docBuf, "application/vnd.ms-excel", "sheet.xls");
+  assert.equal(xlsRes.valid, true);
+  assert.equal(xlsRes.resolvedMimeType, "application/vnd.ms-excel");
+
+  const xlsxBuf = Buffer.concat([
+    Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+    Buffer.from("xl/workbook.xml[Content_Types].xml", "ascii"),
+  ]);
+  const xlsxRes = validateFileContent(
+    xlsxBuf,
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "sheet.xlsx"
+  );
+  assert.equal(xlsxRes.valid, true);
+  assert.equal(
+    xlsxRes.resolvedMimeType,
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  );
+
   const csvRes = validateFileContent(
     Buffer.from("name,score\nAlice,95\n", "utf8"),
     "text/csv",
@@ -99,6 +126,14 @@ test("Cloudinary validation: accepts valid PDF, DOC, DOCX, CSV, TXT, and image s
   assert.equal(csvRes.valid, true);
   assert.equal(csvRes.resolvedMimeType, "text/csv");
 
+  const csvExcelMimeRes = validateFileContent(
+    Buffer.from("name,score\nBob,88\n", "utf8"),
+    "application/vnd.ms-excel",
+    "windows-export.csv"
+  );
+  assert.equal(csvExcelMimeRes.valid, true);
+  assert.equal(csvExcelMimeRes.resolvedMimeType, "text/csv");
+
   const txtRes = validateFileContent(
     Buffer.from("Lab notes line 1\nLab notes line 2\n", "utf8"),
     "text/plain",
@@ -106,6 +141,14 @@ test("Cloudinary validation: accepts valid PDF, DOC, DOCX, CSV, TXT, and image s
   );
   assert.equal(txtRes.valid, true);
   assert.equal(txtRes.resolvedMimeType, "text/plain");
+
+  const utf16TxtBuf = Buffer.concat([
+    Buffer.from([0xff, 0xfe]),
+    Buffer.from("Hi", "utf16le"),
+  ]);
+  const utf16TxtRes = validateFileContent(utf16TxtBuf, "text/plain", "unicode.txt");
+  assert.equal(utf16TxtRes.valid, true);
+  assert.equal(utf16TxtRes.resolvedMimeType, "text/plain");
 
   const pngBuf = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
   assert.equal(validateFileContent(pngBuf, "image/png", "shot.png").valid, true);
@@ -137,6 +180,20 @@ test("Cloudinary validation: rejects spoofed or unsupported files (.exe, .zip, f
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "fake.docx"
     ).valid,
+    false
+  );
+
+  assert.equal(
+    validateFileContent(
+      plainZipAsDocx,
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "fake.xlsx"
+    ).valid,
+    false
+  );
+
+  assert.equal(
+    validateFileContent(fakeDoc, "application/vnd.ms-excel", "fake.xls").valid,
     false
   );
 

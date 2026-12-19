@@ -163,7 +163,7 @@ export default function ChatInput({
     >
       {isDragging && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-indigo-500 dark:border-[#3FB950] bg-indigo-50/90 dark:bg-[#161B22]/95 text-indigo-900 dark:text-[#3FB950] backdrop-blur-sm pointer-events-none">
-          <span className="text-xs font-bold">Drop PDF or image to upload</span>
+          <span className="text-xs font-bold">Drop file to upload</span>
         </div>
       )}
 
@@ -171,7 +171,7 @@ export default function ChatInput({
         ref={fileRef}
         type="file"
         id="chat-file"
-        accept=".pdf,.doc,.docx,.csv,.txt,.png,.jpg,.jpeg,.gif,.webp,.webm,.wav,.mp3,.ogg,.m4a"
+        accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.gif,.webp,.webm,.wav,.mp3,.ogg,.m4a"
         onChange={handleFileChange}
         disabled={uploading || disabled}
         className="hidden"
@@ -211,10 +211,10 @@ export default function ChatInput({
               className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-slate-600 dark:text-[#A0A0A0] hover:bg-slate-100 dark:hover:bg-[#3A3A3A] hover:text-slate-900 dark:hover:text-[#ECECEC] transition-colors ${
                 disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
               }`}
-              title="Upload PDF or Image"
+              title="Upload File (PDF, Word, Excel, CSV, TXT, Image)"
             >
               <FiPaperclip className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">PDF / Image</span>
+              <span className="hidden sm:inline">File / Image</span>
             </label>
 
             <button

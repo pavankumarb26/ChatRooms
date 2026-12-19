@@ -19,18 +19,42 @@ const ALLOWED_DOC_MIME = new Set(["application/msword"]);
 const ALLOWED_DOCX_MIME = new Set([
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ]);
+const ALLOWED_XLS_MIME = new Set([
+  "application/vnd.ms-excel",
+  "application/msexcel",
+  "application/x-msexcel",
+  "application/x-ms-excel",
+  "application/x-excel",
+  "application/x-dos_ms_excel",
+  "application/xls",
+  "application/x-xls",
+]);
+const ALLOWED_XLSX_MIME = new Set([
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-excel.sheet.macroenabled.12",
+]);
 const ALLOWED_CSV_MIME = new Set([
   "text/csv",
   "application/csv",
+  "application/x-csv",
+  "text/x-csv",
+  "text/comma-separated-values",
+  "text/x-comma-separated-values",
   "application/vnd.ms-excel",
   "text/plain",
 ]);
-const ALLOWED_TXT_MIME = new Set(["text/plain"]);
+const ALLOWED_TXT_MIME = new Set([
+  "text/plain",
+  "application/txt",
+  "text/anytext",
+]);
 
 const CANONICAL_MIME_BY_EXT = {
   pdf: "application/pdf",
   doc: "application/msword",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   csv: "text/csv",
   txt: "text/plain",
 };
@@ -64,6 +88,37 @@ function configureCloudinary() {
   return true;
 }
 
+function isOle2Header(buffer) {
+  return (
+    buffer.length >= 8 &&
+    buffer[0] === 0xd0 &&
+    buffer[1] === 0xcf &&
+    buffer[2] === 0x11 &&
+    buffer[3] === 0xe0 &&
+    buffer[4] === 0xa1 &&
+    buffer[5] === 0xb1 &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0xe1
+  );
+}
+
+function isZipHeader(buffer) {
+  return (
+    buffer.length >= 4 &&
+    buffer[0] === 0x50 &&
+    buffer[1] === 0x4b &&
+    buffer[2] === 0x03 &&
+    buffer[3] === 0x04
+  );
+}
+
+function isOoxmlContainer(buffer, marker) {
+  return (
+    isZipHeader(buffer) &&
+    (buffer.includes(marker) || buffer.includes("[Content_Types].xml"))
+  );
+}
+
 /**
  * Validates actual file magic bytes against declared extension/MIME type.
  * Prevents spoofed extensions (e.g., an executable renamed to .pdf or .png).
@@ -77,7 +132,7 @@ function validateFileContent(buffer, mimeType, fileName = "") {
   const mime = String(mimeType || "").toLowerCase();
 
   // PDF validation: %PDF-
-  if (ext === "pdf" || ALLOWED_PDF_MIME.has(mime)) {
+  if (ext === "pdf" || (!ext && ALLOWED_PDF_MIME.has(mime))) {
     const header = buffer.subarray(0, 5).toString("ascii");
     if (header !== "%PDF-") {
       return {
@@ -93,57 +148,7 @@ function validateFileContent(buffer, mimeType, fileName = "") {
     };
   }
 
-  // Word .doc validation: OLE2 Compound File Binary signature (D0 CF 11 E0 A1 B1 1A E1)
-  if (ext === "doc" || ALLOWED_DOC_MIME.has(mime)) {
-    const isOle2 =
-      buffer.length >= 8 &&
-      buffer[0] === 0xd0 &&
-      buffer[1] === 0xcf &&
-      buffer[2] === 0x11 &&
-      buffer[3] === 0xe0 &&
-      buffer[4] === 0xa1 &&
-      buffer[5] === 0xb1 &&
-      buffer[6] === 0x1a &&
-      buffer[7] === 0xe1;
-    if (!isOle2) {
-      return {
-        valid: false,
-        error: "Invalid DOC file: file signature does not match Word (.doc) format.",
-      };
-    }
-    return {
-      valid: true,
-      category: "document",
-      resourceType: "raw",
-      resolvedMimeType: CANONICAL_MIME_BY_EXT.doc,
-    };
-  }
-
-  // Word .docx validation: ZIP/OOXML signature (PK\x03\x04) + word/ or [Content_Types].xml
-  if (ext === "docx" || ALLOWED_DOCX_MIME.has(mime)) {
-    const isZip =
-      buffer.length >= 4 &&
-      buffer[0] === 0x50 &&
-      buffer[1] === 0x4b &&
-      buffer[2] === 0x03 &&
-      buffer[3] === 0x04;
-    const hasWordXml =
-      buffer.includes("word/") || buffer.includes("[Content_Types].xml");
-    if (!isZip || !hasWordXml) {
-      return {
-        valid: false,
-        error: "Invalid DOCX file: file content does not match Word (.docx) format.",
-      };
-    }
-    return {
-      valid: true,
-      category: "document",
-      resourceType: "raw",
-      resolvedMimeType: CANONICAL_MIME_BY_EXT.docx,
-    };
-  }
-
-  // CSV & TXT validation: plain text without NUL bytes or binary signatures
+  // CSV & TXT validation (checked before XLS since Windows often reports .csv as application/vnd.ms-excel)
   if (ext === "csv" || ext === "txt") {
     const allowedMimes = ext === "csv" ? ALLOWED_CSV_MIME : ALLOWED_TXT_MIME;
     if (mime && mime !== "application/octet-stream" && !allowedMimes.has(mime)) {
@@ -152,7 +157,11 @@ function validateFileContent(buffer, mimeType, fileName = "") {
         error: `Invalid MIME type (${mime}) for .${ext} file.`,
       };
     }
-    const hasNullByte = buffer.includes(0x00);
+    const hasUtf16Bom =
+      buffer.length >= 2 &&
+      ((buffer[0] === 0xff && buffer[1] === 0xfe) ||
+        (buffer[0] === 0xfe && buffer[1] === 0xff));
+    const hasNullByte = !hasUtf16Bom && buffer.includes(0x00);
     const startsWithMz = buffer.length >= 2 && buffer[0] === 0x4d && buffer[1] === 0x5a;
     const startsWithElf =
       buffer.length >= 4 &&
@@ -171,6 +180,78 @@ function validateFileContent(buffer, mimeType, fileName = "") {
       category: "document",
       resourceType: "raw",
       resolvedMimeType: CANONICAL_MIME_BY_EXT[ext],
+    };
+  }
+
+  // Word .doc validation: OLE2, RTF, or OOXML Word signature
+  if (ext === "doc" || (!ext && ALLOWED_DOC_MIME.has(mime))) {
+    const isRtf = buffer.subarray(0, 5).toString("ascii") === "{\\rtf";
+    if (!isOle2Header(buffer) && !isRtf && !isOoxmlContainer(buffer, "word/")) {
+      return {
+        valid: false,
+        error: "Invalid DOC file: file signature does not match Word (.doc) format.",
+      };
+    }
+    return {
+      valid: true,
+      category: "document",
+      resourceType: "raw",
+      resolvedMimeType: CANONICAL_MIME_BY_EXT.doc,
+    };
+  }
+
+  // Word .docx validation: ZIP/OOXML signature (PK\x03\x04) + word/ or [Content_Types].xml
+  if (ext === "docx" || (!ext && ALLOWED_DOCX_MIME.has(mime))) {
+    if (!isOoxmlContainer(buffer, "word/")) {
+      return {
+        valid: false,
+        error: "Invalid DOCX file: file content does not match Word (.docx) format.",
+      };
+    }
+    return {
+      valid: true,
+      category: "document",
+      resourceType: "raw",
+      resolvedMimeType: CANONICAL_MIME_BY_EXT.docx,
+    };
+  }
+
+  // Excel .xls validation: OLE2, OOXML Excel, or XML Spreadsheet 2003
+  if (ext === "xls" || (!ext && ALLOWED_XLS_MIME.has(mime))) {
+    const headText = buffer.subarray(0, 256).toString("utf8").trimStart();
+    const isXmlSheet =
+      headText.startsWith("<?xml") || headText.startsWith("<Workbook");
+    if (
+      !isOle2Header(buffer) &&
+      !isOoxmlContainer(buffer, "xl/") &&
+      !isXmlSheet
+    ) {
+      return {
+        valid: false,
+        error: "Invalid XLS file: file signature does not match Excel (.xls) format.",
+      };
+    }
+    return {
+      valid: true,
+      category: "document",
+      resourceType: "raw",
+      resolvedMimeType: CANONICAL_MIME_BY_EXT.xls,
+    };
+  }
+
+  // Excel .xlsx validation: ZIP/OOXML signature (PK\x03\x04) + xl/ or [Content_Types].xml
+  if (ext === "xlsx" || (!ext && ALLOWED_XLSX_MIME.has(mime))) {
+    if (!isOoxmlContainer(buffer, "xl/")) {
+      return {
+        valid: false,
+        error: "Invalid XLSX file: file content does not match Excel (.xlsx) format.",
+      };
+    }
+    return {
+      valid: true,
+      category: "document",
+      resourceType: "raw",
+      resolvedMimeType: CANONICAL_MIME_BY_EXT.xlsx,
     };
   }
 
@@ -224,7 +305,7 @@ function validateFileContent(buffer, mimeType, fileName = "") {
   return {
     valid: false,
     error:
-      "Unsupported file type. Only PDF, DOC, DOCX, CSV, TXT, and permitted images (PNG, JPG, GIF, WebP) are allowed.",
+      "Unsupported file type. Only PDF, Word (.doc, .docx), Excel (.xls, .xlsx), CSV, TXT, permitted images (PNG, JPG, GIF, WebP), and audio notes are allowed.",
   };
 }
 
