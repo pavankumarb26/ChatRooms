@@ -159,6 +159,8 @@ test("Upload validation rejects spoofed PDF and unsupported .exe/.zip", async ()
   for (const [filename, mime, content] of [
     ["malware.exe", "application/x-msdownload", "MZ\x90\x00"],
     ["archive.zip", "application/zip", "PK\x03\x04"],
+    ["fake.doc", "application/msword", "plain text pretending to be doc"],
+    ["fake.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "not a zip"],
   ]) {
     const badFd = new FormData();
     badFd.append("room", activeRoomId);
@@ -170,6 +172,26 @@ test("Upload validation rejects spoofed PDF and unsupported .exe/.zip", async ()
     });
     assert.equal(badRes.status, 400);
   }
+});
+
+test("Upload rejects files exceeding MAX_FILE_SIZE_MB with 413", async () => {
+  const { MAX_FILE_SIZE_BYTES } = require("../services/cloudinaryService");
+  const oversized = Buffer.concat([
+    Buffer.from("%PDF-1.4\n"),
+    Buffer.alloc(MAX_FILE_SIZE_BYTES + 1024, 0x20),
+  ]);
+  const fd = new FormData();
+  fd.append("room", activeRoomId);
+  fd.append("userName", "Student");
+  fd.append("file", new Blob([oversized], { type: "application/pdf" }), "too-large.pdf");
+
+  const res = await fetch(`${baseUrl}/api/upload`, {
+    method: "POST",
+    body: fd,
+  });
+  assert.equal(res.status, 413);
+  const data = await res.json();
+  assert.match(data.error, /limit/i);
 });
 
 test("Uploads and downloads succeed for PDF, DOC, DOCX, CSV, and TXT", async () => {
@@ -202,6 +224,21 @@ test("Uploads and downloads succeed for PDF, DOC, DOCX, CSV, and TXT", async () 
       fileName: "sample.txt",
       mimeType: "text/plain",
       bytes: Buffer.from("Experiment 1: Bubble Sort\n", "utf8"),
+    },
+    {
+      fileName: "sample.png",
+      mimeType: "image/png",
+      bytes: Buffer.from([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+        0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+        0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+        0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+        0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+        0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+        0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+        0x42, 0x60, 0x82,
+      ]),
     },
   ];
 

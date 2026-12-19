@@ -1,3 +1,4 @@
+const path = require("path");
 const { v2: cloudinary } = require("cloudinary");
 
 const MAX_FILE_SIZE_MB = Number(process.env.MAX_FILE_SIZE_MB || 10);
@@ -15,7 +16,11 @@ const ALLOWED_IMAGE_MIME = new Set([
 ]);
 
 const ALLOWED_PDF_MIME = new Set(["application/pdf"]);
-const ALLOWED_DOC_MIME = new Set(["application/msword"]);
+const ALLOWED_DOC_MIME = new Set([
+  "application/msword",
+  "application/x-msword",
+  "application/vnd.ms-word",
+]);
 const ALLOWED_DOCX_MIME = new Set([
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ]);
@@ -128,7 +133,7 @@ function validateFileContent(buffer, mimeType, fileName = "") {
     return { valid: false, error: "Uploaded file is empty." };
   }
 
-  const ext = String(fileName).toLowerCase().split(".").pop() || "";
+  const ext = path.extname(String(fileName || "")).slice(1).toLowerCase();
   const mime = String(mimeType || "").toLowerCase();
 
   // PDF validation: %PDF-

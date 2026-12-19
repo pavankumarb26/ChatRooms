@@ -161,6 +161,20 @@ test("Cloudinary validation: accepts valid PDF, DOC, DOCX, CSV, TXT, and image s
 
   const webpBuf = Buffer.from("RIFF\x00\x00\x00\x00WEBP", "ascii");
   assert.equal(validateFileContent(webpBuf, "image/webp", "pic.webp").valid, true);
+
+  // Extensionless filenames with valid Word MIME and magic bytes
+  assert.equal(validateFileContent(docBuf, "application/msword", "resume").valid, true);
+  assert.equal(
+    validateFileContent(
+      docxBuf,
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "resume"
+    ).valid,
+    true
+  );
+  // Browser reporting generic MIME for .doc/.docx still succeeds when signature matches
+  assert.equal(validateFileContent(docBuf, "application/octet-stream", "report.doc").valid, true);
+  assert.equal(validateFileContent(docxBuf, "application/octet-stream", "report.docx").valid, true);
 });
 
 test("Cloudinary validation: rejects spoofed or unsupported files (.exe, .zip, fake .doc/.docx/.txt)", () => {
